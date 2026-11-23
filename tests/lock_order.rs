@@ -187,14 +187,14 @@ fn lock_order_optional_owners_reach_only_nonblocking_capture() {
     assert!(token_violations.is_empty(), "{token_violations:?}");
     let (take_reached, take_violations) = audit(&sources, &["tile_cursor_take"]);
     assert!(take_violations.is_empty(), "{take_violations:?}");
-    for name in ["tile_cursor_take", "p1_buttons", "poll_buttons", "css_view", "take_coins", "offered",
-                 "grid", "coins", "coin_offer", "take", "take_registers", "push_event"] {
+    for name in ["tile_cursor_take", "p1_buttons", "poll_buttons", "css_view", "take_coins", "coins",
+                 "hand", "select_facts", "take_scope", "coin_offer", "take", "take_registers", "push_event"] {
         assert!(take_reached.contains(name), "missing take path to {name}");
     }
     let (chord_reached, chord_violations) = audit(&sources, &["tile_cursor_chord"]);
     assert!(chord_violations.is_empty(), "{chord_violations:?}");
     for name in ["tile_cursor_chord", "p1_buttons", "poll_buttons", "css_view", "chord_scope",
-                 "grid", "hand", "read_local_seat"] {
+                 "hand", "select_facts", "take_scope"] {
         assert!(chord_reached.contains(name), "missing chord path to {name}");
     }
 }
