@@ -678,6 +678,33 @@ pub struct Coins {
     pub at: [Option<(f32, f32)>; css::SLOTS],
 }
 
+/// What the take and Back-hold hooks read of the fighter select before they act. `tiles` is what the select
+/// shows (87 in the Eden capture, 85 on the card the hooks first ran on); it is logged, never a condition.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct SelectFacts {
+    pub tiles: usize,
+    /// Player entries of the fighter select (2 on Training's).
+    pub seats: usize,
+    /// Per slot 0 and 1: that seat's input mode and pad id (`+0x484`, `+0x488` of its input object);
+    /// `None` for an entry that does not read as that seat's active player.
+    pub pads: [Option<(i32, i32)>; 2],
+    /// P1's hand is the one the screen hook steps, and it is active, enabled and shown.
+    pub hand: bool,
+}
+
+/// The game's own test for a player with an input (`.text+0x1a1308c`): a mode other than 0, or a pad id.
+pub fn has_input((mode, id): (i32, i32)) -> bool {
+    mode != 0 || id != -1
+}
+
+/// Stub: the rule of 997a5b4 expressed on the facts.
+pub fn take_scope(facts: &SelectFacts) -> bool {
+    facts.tiles == 87
+        && facts.seats == 2
+        && facts.pads == [Some((0, 0)), Some((0, -1))]
+        && facts.hand
+}
+
 /// What the game's B handler does for one player's B press with an empty hand (`.text+0x1a14664`).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Take {
@@ -1176,6 +1203,15 @@ mod tests {
             "not LDR/STR imm: {word:#x}"
         );
         (((word >> 10) & 0xfff) << (word >> 30)) as usize
+    }
+
+    #[test]
+    fn the_seat_input_test_is_the_games_own() {
+        assert_eq!(load_store_offset(word(&CSS_CARRIED, 5)), 0x484);
+        assert_eq!(load_store_offset(word(&CSS_CARRIED, 7)), 0x488);
+        assert_eq!(word(&CSS_CARRIED, 6), 0x3500_008a);
+        assert_eq!(word(&CSS_CARRIED, 8), 0x3100_053f);
+        assert!(has_input((0, 0)) && has_input((1, -1)) && !has_input((0, -1)));
     }
 
     #[test]

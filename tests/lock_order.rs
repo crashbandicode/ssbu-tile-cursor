@@ -133,9 +133,8 @@ fn audit(sources: &[&str], roots: &[&str]) -> (BTreeSet<String>, Vec<String>) {
     (visited, violations)
 }
 
-#[test]
-fn lock_order_optional_owners_reach_only_nonblocking_capture() {
-    let sources = [
+fn sources() -> [&'static str; 8] {
+    [
         include_str!("../src/runtime.rs"),
         include_str!("../src/observed.rs"),
         include_str!("../src/p1.rs"),
@@ -144,7 +143,12 @@ fn lock_order_optional_owners_reach_only_nonblocking_capture() {
         include_str!("../src/model.rs"),
         include_str!("../src/stage_reader.rs"),
         include_str!("../src/stage.rs"),
-    ];
+    ]
+}
+
+#[test]
+fn lock_order_optional_owners_reach_only_nonblocking_capture() {
+    let sources = sources();
     let (reached, violations) = audit(
         &sources,
         &[
@@ -200,4 +204,24 @@ fn lock_order_detects_transitive_violations() {
     let fixture = "fn hook() { inner(); } fn inner(arg: [u64; 2]) { unsafe { svcQueryMemory(); } cell.lock(); }";
     let (_, bad) = audit(&[fixture], &["hook"]);
     assert_eq!(bad, ["inner reaches svcQueryMemory", "inner reaches lock"]);
+}
+
+#[test]
+fn the_take_and_back_hold_hooks_never_reach_the_fighter_tile_layout() {
+    let sources = sources();
+    for root in ["tile_cursor_take", "tile_cursor_chord"] {
+        let (reached, _) = audit(&sources, &[root]);
+        assert!(reached.contains("take_scope"), "{root} does not reach take_scope");
+        for name in ["grid", "offered", "identify"] {
+            assert!(!reached.contains(name), "{root} reaches {name}");
+        }
+    }
+}
+
+#[test]
+fn the_walk_sees_a_seeded_layout_read() {
+    let fixture = "fn tile_cursor_take() { take_coins(); } fn take_coins() { offered(grid()); } fn offered() {} fn grid() { identify(); } fn identify() {}";
+    let (reached, _) = audit(&[fixture], &["tile_cursor_take"]);
+    assert!(reached.contains("grid"));
+    assert!(reached.contains("identify"));
 }
