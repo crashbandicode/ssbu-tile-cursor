@@ -195,8 +195,8 @@ fn lock_order_optional_owners_reach_only_nonblocking_capture() {
     }
     let (chord_reached, chord_violations) = audit(&sources, &["tile_cursor_chord"]);
     assert!(chord_violations.is_empty(), "{chord_violations:?}");
-    for name in ["tile_cursor_chord", "p1_buttons", "poll_buttons", "css_view", "chord_scope",
-                 "hand", "select_facts", "take_scope"] {
+    for name in ["tile_cursor_chord", "p1_buttons", "poll_buttons", "css_view", "select_facts", "take_scope",
+                 "take_coins", "coins", "coin_offer", "take", "pack_chord", "push_event"] {
         assert!(chord_reached.contains(name), "missing chord path to {name}");
     }
 }
