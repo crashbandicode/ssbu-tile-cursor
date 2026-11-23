@@ -697,12 +697,12 @@ pub fn has_input((mode, id): (i32, i32)) -> bool {
     mode != 0 || id != -1
 }
 
-/// Stub: the rule of 997a5b4 expressed on the facts.
+/// Training's two-seat fighter select with P1's hand up: seat 0 is played from a pad, seat 1 has none.
 pub fn take_scope(facts: &SelectFacts) -> bool {
-    facts.tiles == 87
-        && facts.seats == 2
-        && facts.pads == [Some((0, 0)), Some((0, -1))]
+    facts.seats == 2
         && facts.hand
+        && facts.pads[0].is_some_and(has_input)
+        && facts.pads[1].is_some_and(|pad| !has_input(pad))
 }
 
 /// What the game's B handler does for one player's B press with an empty hand (`.text+0x1a14664`).
