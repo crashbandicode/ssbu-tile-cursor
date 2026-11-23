@@ -235,3 +235,13 @@ fn the_walk_follows_qualified_functions_but_not_struct_fields() {
     assert!(!reached.contains("grid"));
     assert_eq!(violations, ["danger reaches lock"]);
 }
+
+#[test]
+fn the_take_hooks_read_the_select_through_the_view_the_step_hook_uses() {
+    let sources = sources();
+    for root in ["tile_cursor_css", "tile_cursor_take", "tile_cursor_chord"] {
+        let (reached, _) = audit(&sources, &[root]);
+        assert!(reached.contains("css_view"), "{root} does not read css_view");
+        assert!(!reached.contains("identify"), "{root} reaches the captured layout");
+    }
+}
