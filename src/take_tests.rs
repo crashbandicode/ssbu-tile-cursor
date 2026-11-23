@@ -19,6 +19,59 @@ fn offered(cpu: &CoinFacts) -> Coins {
     coins
 }
 
+fn training(tiles: usize, p1_pad: (i32, i32)) -> SelectFacts {
+    SelectFacts { tiles, seats: 2, pads: [Some(p1_pad), Some((0, -1))], hand: true }
+}
+
+#[test]
+fn the_take_scope_holds_whatever_fighter_tiles_the_select_shows() {
+    for tiles in [87, 85, 80, 75] {
+        assert!(take_scope(&training(tiles, (0, 0))));
+    }
+}
+
+#[test]
+fn l3_b_at_ready_takes_the_cpu_coin_on_the_cards_fighter_select() {
+    let coins = take_scope(&training(85, (0, 0))).then(|| offered(&measured_facts()));
+    assert_eq!(take(true, 0, coins.as_ref()), Take::Coin(1));
+    assert_eq!(take_registers(Take::Coin(1), 0, 1), (1, 1));
+    assert_eq!(take_registers(Take::Coin(1), u32::MAX, 1), (1, 1));
+}
+
+#[test]
+fn a_full_hand_l3_b_never_backs_out_on_the_cards_fighter_select_with_instant_back() {
+    let scope = take_scope(&training(85, (0, 0)));
+    let mut chord = ChordB::new();
+    assert!(chord.update(scope, BUTTON_L3, false));
+    for _ in 0..120 {
+        assert!(chord.update(scope, BUTTON_L3 | BUTTON_B, true));
+    }
+    assert!(chord.update(scope, BUTTON_B, true));
+    assert!(chord.update(scope, 0, false));
+    assert!(!chord.hidden());
+    assert_eq!(take(true, 0, None), Take::Native);
+}
+
+#[test]
+fn the_take_scope_does_not_ask_which_pad_plays_seat_zero() {
+    for pad in [(0, 0), (0, 1), (0, 8), (1, -1), (2, -1)] {
+        assert!(take_scope(&training(87, pad)));
+    }
+    assert!(!take_scope(&training(87, (0, -1))));
+}
+
+#[test]
+fn other_fighter_selects_stay_out_of_the_take_scope() {
+    let facts = training(87, (0, 0));
+    for seats in [8, 1] {
+        assert!(!take_scope(&SelectFacts { seats, ..facts }));
+    }
+    assert!(!take_scope(&SelectFacts { pads: [Some((0, 0)), Some((0, 1))], ..facts }));
+    assert!(!take_scope(&SelectFacts { pads: [None, facts.pads[1]], ..facts }));
+    assert!(!take_scope(&SelectFacts { pads: [facts.pads[0], None], ..facts }));
+    assert!(!take_scope(&SelectFacts { hand: false, ..facts }));
+}
+
 #[test]
 fn l3_b_takes_the_cpu_coin_into_an_empty_hand() {
     let coins = offered(&measured_facts());
