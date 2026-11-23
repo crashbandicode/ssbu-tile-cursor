@@ -611,7 +611,7 @@ unsafe fn tile_cursor_chord(ctx: &mut InlineCtx) {
     let state = &mut *STATE.0.get();
     let log = core::mem::take(&mut state.chord_log);
     let buttons = p1_buttons();
-    if buttons & BUTTON_L3 == 0 && !state.chord.hidden() {
+    if !log && buttons & BUTTON_L3 == 0 && !state.chord.hidden() {
         return;
     }
     let css = ctx.registers[28].x();
