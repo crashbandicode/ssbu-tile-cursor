@@ -961,9 +961,33 @@ pub const EV_SETTLED: u8 = 3;
 pub const EV_BLOCKED: u8 = 4;
 pub const EV_TOKEN: u8 = 5;
 pub const EV_TAKE: u8 = 6;
+pub const EV_CHORD: u8 = 7;
 
 pub fn pack_take(screen: Screen, slot: usize) -> (u64, u64) {
     (screen.code() | pack_index(Some(slot)) << 48, 0)
+}
+
+pub fn pack_chord(screen: Screen, facts: &SelectFacts, take: Take) -> (u64, u64) {
+    let mut a = screen.code()
+        | (facts.tiles.min(u16::MAX as usize) as u64) << 8
+        | (facts.seats.min(u8::MAX as usize) as u64) << 24
+        | u64::from(facts.hand) << 34;
+    let mut b = 0;
+    for (slot, pad) in facts.pads.into_iter().enumerate() {
+        if let Some((mode, id)) = pad {
+            a |= 1 << (32 + slot);
+            let mode = mode.clamp(i16::MIN as i32, i16::MAX as i32) as i16 as u16;
+            let id = id.clamp(i16::MIN as i32, i16::MAX as i32) as i16 as u16;
+            b |= u64::from(mode) << (slot * 32);
+            b |= u64::from(id) << (slot * 32 + 16);
+        }
+    }
+    let action = match take {
+        Take::Native => 0,
+        Take::Nothing => 1,
+        Take::Coin(slot) => slot.min(u16::MAX as usize - 2) as u64 + 2,
+    };
+    (a | action << 35, b)
 }
 
 const NONE16: u64 = 0xffff;
@@ -1050,6 +1074,17 @@ impl fmt::Display for Token {
     }
 }
 
+struct Pad(Option<(i16, i16)>);
+
+impl fmt::Display for Pad {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.0 {
+            Some((mode, id)) => write!(f, "{mode}:{id}"),
+            None => f.write_str("?"),
+        }
+    }
+}
+
 /// The hand stopped after a step: the tile it is on by the game's rectangles
 /// and, on the CSS, the hovered tile the game itself recorded for the slot of
 /// the carried token.
@@ -1105,6 +1140,27 @@ pub fn describe(event: &RawEvent, out: &mut impl fmt::Write) -> fmt::Result {
             write!(out, " x={x:.1} y={y:.1}")
         }
         EV_TAKE => write!(out, "take screen={screen}{}", Token(a >> 48 & 0xffff)),
+        EV_CHORD => {
+            let pad = |slot: u32| {
+                let mode = (b >> (slot * 32)) as u16 as i16;
+                let id = (b >> (slot * 32 + 16)) as u16 as i16;
+                Pad((a & (1 << (32 + slot)) != 0).then_some((mode, id)))
+            };
+            write!(
+                out,
+                "chord screen={screen} tiles={} seats={} pad0={} pad1={} hand={} take=",
+                a >> 8 & 0xffff,
+                a >> 24 & 0xff,
+                pad(0),
+                pad(1),
+                a >> 34 & 1
+            )?;
+            match a >> 35 & 0xffff {
+                0 => out.write_str("native"),
+                1 => out.write_str("none"),
+                action => write!(out, "p{}", action - 1),
+            }
+        }
         EV_BLOCKED => {
             let counts = unpack_blocked(a);
             let directions = counts.iter().filter(|&&count| count != 0).count();

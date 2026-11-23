@@ -73,6 +73,34 @@ fn other_fighter_selects_stay_out_of_the_take_scope() {
 }
 
 #[test]
+fn l3_b_presses_are_logged_with_the_select_facts() {
+    let line = |facts: SelectFacts, take: Take| {
+        let (a, b) = pack_chord(Screen::Css, &facts, take);
+        let mut line = Line::<160>::new();
+        describe(&RawEvent { tick: 0, code: EV_CHORD, a, b }, &mut line).unwrap();
+        core::str::from_utf8(line.as_bytes()).unwrap().strip_prefix("0 ").unwrap().to_owned()
+    };
+    let card = training(85, (0, 0));
+    let coins = take_scope(&card).then(|| offered(&measured_facts()));
+    assert_eq!(
+        line(card, take(true, 0, coins.as_ref())),
+        "chord screen=css tiles=85 seats=2 pad0=0:0 pad1=0:-1 hand=1 take=p2"
+    );
+    assert_eq!(
+        line(card, take(true, 0, None)),
+        "chord screen=css tiles=85 seats=2 pad0=0:0 pad1=0:-1 hand=1 take=native"
+    );
+    assert_eq!(
+        line(SelectFacts { tiles: 87, seats: 8, pads: [None, None], hand: false }, Take::Native),
+        "chord screen=css tiles=87 seats=8 pad0=? pad1=? hand=0 take=native"
+    );
+    assert_eq!(
+        line(training(85, (0, 70000)), Take::Nothing),
+        "chord screen=css tiles=85 seats=2 pad0=0:32767 pad1=0:-1 hand=1 take=none"
+    );
+}
+
+#[test]
 fn l3_b_takes_the_cpu_coin_into_an_empty_hand() {
     let coins = offered(&measured_facts());
     assert!(coins.at[0].is_some() && coins.at[1].is_some());

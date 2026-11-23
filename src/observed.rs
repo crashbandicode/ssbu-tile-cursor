@@ -211,10 +211,6 @@ pub(super) unsafe fn take_coins(css: u64, view: &View) -> Option<Coins> {
     p1::coins(css, view)
 }
 
-pub(super) unsafe fn chord_scope(css: u64, view: &View) -> bool {
-    p1::hand(css, view).is_some()
-}
-
 pub(super) unsafe fn select_facts(css: u64, view: &View) -> model::SelectFacts {
     p1::select_facts(css, view).0
 }
