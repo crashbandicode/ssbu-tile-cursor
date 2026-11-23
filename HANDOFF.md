@@ -133,5 +133,7 @@ on Eden's captured 87 tiles and pad ids; the card showed 85 tiles. The new
 build is not measured on a console. The CPU-held analogy and the fighter
 select's internal state are also not measured;
 the game's Back hold does not see the B of an L3 + B chord (`.text+0x1a2d760`), so a full hand makes L3 + B a no-op also with
-Instant Back loaded; that pairing is not run. Evidence and the requirement trace are under
-`artifacts/phase23/tile-take/`; independent review and Eden proof remain open.
+Instant Back loaded. Eden, 2026-11-23, with the card's 21 plugins: `docs/EDEN-RESULTS.md`; rows in `eden/f1-take/`
+(runner pin `216a6b2` of the playbook's `setup-blocks`). Evidence and the requirement trace are under
+`artifacts/phase23/tile-take/f1-fix/`. Branch `fix/f1-take-card-lineup` on `997a5b4`, not pushed; a console check
+and the card install wait for the operator.
