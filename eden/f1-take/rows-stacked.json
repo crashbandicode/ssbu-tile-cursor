@@ -1,0 +1,229 @@
+{
+  "about": "F1 (tile-fix-g4, 2026-11-23): the t rows of f1-rows on a roster that is not the captured 87 tiles (Echo Fighters stacked), full card lineup, no bridge.",
+  "start": "frontend",
+  "early_stop": false,
+  "game_id": "01006A800016E000",
+  "on_failure": "continue",
+  "recover": [
+    {
+      "run": "f1.py:recover"
+    }
+  ],
+  "gates": {
+    "loaded": {
+      "library": "loaded"
+    }
+  },
+  "setup": [
+    {
+      "state": "main menu, full card lineup, no bridge, GDB stub on, volume 0",
+      "via": "hook",
+      "ref": "routes:configure_boot, routes:load_game, f1.py:boot_lines, f1.py:to_main"
+    },
+    {
+      "state": "Training's fighter select, P1's coin in the hand",
+      "via": "segment",
+      "ref": "library main-stage and stage-css (f1.py:enter_training_css)"
+    },
+    {
+      "state": "hand and coin states of each scenario",
+      "via": "hook",
+      "ref": "f1.py:_holding (the game's own A and B, proved by an L3 + D-pad probe line)"
+    },
+    {
+      "state": "Echo Fighters stacked (fighter selects show fewer tiles than 87)",
+      "via": "hook",
+      "ref": "f1.py:poke, the route flown as rows p01-p07 of f1-new-nobridge-1: Dashboard, Options, Smash, Echo Fighters, Stacked, OK"
+    }
+  ],
+  "rows": [
+    {
+      "id": "b00",
+      "start": "frontend",
+      "end": "main",
+      "role": "setup",
+      "on_failure": "stop",
+      "steps": [
+        {
+          "run": "routes:configure_boot",
+          "args": {
+            "gdb_port": 6621
+          }
+        },
+        {
+          "run": "f1.py:mark_logs"
+        },
+        {
+          "run": "routes:load_game",
+          "args": {
+            "gdb_port": 6621
+          }
+        },
+        {
+          "run": "f1.py:boot_lines",
+          "args": {
+            "take": true,
+            "observed": false,
+            "instant_back": true
+          }
+        },
+        {
+          "run": "f1.py:to_main"
+        }
+      ]
+    },
+    {
+      "id": "e00",
+      "start": "main",
+      "end": "main",
+      "role": "setup",
+      "start_gate": "loaded",
+      "on_failure": "stop",
+      "steps": [
+        {
+          "run": "f1.py:poke",
+          "args": {
+            "steps": [
+              "zr",
+              "down",
+              "down",
+              "down",
+              "down",
+              "a",
+              "wait:2500",
+              "a",
+              "wait:2500",
+              "down",
+              "down",
+              "left",
+              "plus",
+              "wait:2500",
+              "b",
+              "wait:2000"
+            ]
+          }
+        },
+        {
+          "run": "f1.py:settle_main"
+        }
+      ]
+    },
+    {
+      "id": "c80",
+      "start": "main",
+      "end": "css.training",
+      "role": "setup",
+      "start_gate": "loaded",
+      "on_failure": "stop",
+      "steps": [
+        {
+          "run": "f1.py:enter_training_css",
+          "args": {
+            "not_tiles": 87
+          }
+        }
+      ]
+    },
+    {
+      "id": "t1",
+      "start": "css.training",
+      "end": "css.training",
+      "role": "test",
+      "start_gate": "loaded",
+      "steps": [
+        {
+          "run": "f1.py:full_hand"
+        }
+      ]
+    },
+    {
+      "id": "t1h",
+      "start": "css.training",
+      "end": "css.training",
+      "role": "test",
+      "start_gate": "loaded",
+      "steps": [
+        {
+          "run": "f1.py:full_hand",
+          "args": {
+            "hold": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "t2",
+      "start": "css.training",
+      "end": "css.training",
+      "role": "test",
+      "start_gate": "loaded",
+      "steps": [
+        {
+          "run": "f1.py:ready"
+        }
+      ]
+    },
+    {
+      "id": "t3",
+      "start": "css.training",
+      "end": "css.training",
+      "role": "test",
+      "start_gate": "loaded",
+      "steps": [
+        {
+          "run": "f1.py:cpu_held"
+        }
+      ]
+    },
+    {
+      "id": "t4",
+      "start": "css.training",
+      "end": "css.training",
+      "role": "test",
+      "start_gate": "loaded",
+      "steps": [
+        {
+          "run": "f1.py:place_cpu_and_take_again"
+        }
+      ]
+    },
+    {
+      "id": "t5",
+      "start": "css.training",
+      "end": "css.training",
+      "role": "test",
+      "start_gate": "loaded",
+      "steps": [
+        {
+          "run": "f1.py:plain_b"
+        }
+      ]
+    },
+    {
+      "id": "m01",
+      "start": "css.training",
+      "end": "main",
+      "role": "setup",
+      "start_gate": "loaded",
+      "on_failure": "continue",
+      "steps": [
+        {
+          "run": "f1.py:leave_to_main"
+        }
+      ]
+    },
+    {
+      "id": "o00",
+      "start": "main",
+      "end": "main",
+      "role": "test",
+      "start_gate": "loaded",
+      "on_failure": "continue",
+      "steps": [
+        {
+          "run": "f1.py:other_select"
+        }
+      ]
+    }
+  ]
+}
