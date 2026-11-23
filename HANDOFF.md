@@ -124,10 +124,14 @@ python3 -I ~/ssbu-mod-playbook/tools/check/compliance.py . --nro <release NRO> -
 
 ## CPU coin take
 
-L3 + B takes the offered CPU coin into P1's empty hand on the captured two-seat
+L3 + B takes the offered CPU coin into P1's empty hand on the qualified two-seat
 fighter select; the game's B remains unchanged outside the scope. The new
-bridge counters are `take.ack` and `take.applied`. Console pad-id recognition,
-the CPU-held analogy and the fighter select's internal state are not measured;
+bridge counters are `take.ack` and `take.applied`. The 2026-11-23 scope uses
+two active player entries, the game's input-presence test for seat 0 and no
+input for seat 1, and P1's active, enabled, shown hand. The old scope depended
+on Eden's captured 87 tiles and pad ids; the card showed 85 tiles. The new
+build is not measured on a console. The CPU-held analogy and the fighter
+select's internal state are also not measured;
 the game's Back hold does not see the B of an L3 + B chord (`.text+0x1a2d760`), so a full hand makes L3 + B a no-op also with
 Instant Back loaded; that pairing is not run. Evidence and the requirement trace are under
 `artifacts/phase23/tile-take/`; independent review and Eden proof remain open.
