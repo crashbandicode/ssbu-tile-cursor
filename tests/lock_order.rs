@@ -122,7 +122,9 @@ fn audit(sources: &[&str], roots: &[&str]) -> (BTreeSet<String>, Vec<String>) {
                 }
                 // A local such as the vector's `start` is not Worker::start().
                 // Also follow qualified function items passed to Option/iterator callbacks.
-                let called = body.get(i + 1).is_some_and(|n| n == "(" || n == ":");
+                let called = body.get(i + 1).is_some_and(|n| n == "(")
+                    || body.get(i + 1).is_some_and(|n| n == ":")
+                        && body.get(i + 2).is_some_and(|n| n == ":");
                 let qualified = i >= 2 && body[i-1] == ":" && body[i-2] == ":";
                 if (called || qualified) && bodies.contains_key(t) {
                     queue.push(t.clone());
@@ -224,4 +226,12 @@ fn the_walk_sees_a_seeded_layout_read() {
     let (reached, _) = audit(&[fixture], &["tile_cursor_take"]);
     assert!(reached.contains("grid"));
     assert!(reached.contains("identify"));
+}
+
+#[test]
+fn the_walk_follows_qualified_functions_but_not_struct_fields() {
+    let fixture = "fn hook() { let data = Entry { grid: 0 }; helper::danger; } fn danger() { cell.lock(); } fn grid() {}";
+    let (reached, violations) = audit(&[fixture], &["hook"]);
+    assert!(!reached.contains("grid"));
+    assert_eq!(violations, ["danger reaches lock"]);
 }
