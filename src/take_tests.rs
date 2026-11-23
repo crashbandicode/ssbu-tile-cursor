@@ -225,3 +225,80 @@ fn leaving_the_scope_ends_the_chord() {
     assert!(!chord.hidden());
     assert!(!chord.update(true, BUTTON_B, true));
 }
+
+/// Fighter tiles of the selects seen so far: 84 and 85 in the card's log, 87 in the Eden capture.
+const ROSTERS: [usize; 3] = [84, 85, 87];
+
+#[test]
+fn at_ready_l3_b_takes_the_cpu_coin_on_84_85_and_87_tiles() {
+    for tiles in ROSTERS {
+        let coins = take_scope(&training(tiles, (0, 0))).then(|| offered(&measured_facts()));
+        assert_eq!(take(true, 0, coins.as_ref()), Take::Coin(1), "{tiles} tiles");
+        assert_eq!(take_registers(Take::Coin(1), 0, 1), (1, 1));
+    }
+}
+
+#[test]
+fn a_full_hand_l3_b_does_nothing_and_never_backs_out_on_84_85_and_87_tiles() {
+    for tiles in ROSTERS {
+        let scope = take_scope(&training(tiles, (0, 0)));
+        assert_eq!(take(true, 0, None), Take::Native);
+        let mut chord = ChordB::new();
+        assert!(chord.update(scope, BUTTON_L3, false), "{tiles} tiles");
+        for _ in 0..120 {
+            assert!(chord.update(scope, BUTTON_L3 | BUTTON_B, true), "{tiles} tiles");
+        }
+        assert!(chord.update(scope, 0, false), "{tiles} tiles");
+        assert!(!chord.hidden());
+    }
+}
+
+#[test]
+fn plain_b_is_the_games_on_84_85_and_87_tiles() {
+    for tiles in ROSTERS {
+        let scope = take_scope(&training(tiles, (0, 0)));
+        let coins = scope.then(|| offered(&measured_facts()));
+        assert_eq!(take(false, 0, coins.as_ref()), Take::Native, "{tiles} tiles");
+        assert_eq!(take_registers(Take::Native, 0, 1), (0, 1));
+        let mut chord = ChordB::new();
+        for held in [false, true] {
+            for _ in 0..100 {
+                assert!(!chord.update(scope, BUTTON_B, held), "{tiles} tiles");
+            }
+        }
+        assert!(!chord.hidden());
+        let mut press = TakePress::new();
+        assert!(!press.update(0));
+        assert!(!press.update(BUTTON_B));
+    }
+}
+
+#[test]
+fn the_scope_is_trainings_two_seat_select_only_on_84_85_and_87_tiles() {
+    for tiles in ROSTERS {
+        let facts = training(tiles, (0, 0));
+        assert!(take_scope(&facts), "{tiles} tiles");
+        let others = [
+            SelectFacts { seats: 8, ..facts },
+            SelectFacts { seats: 8, pads: [Some((0, 0)), Some((0, 1))], ..facts },
+            SelectFacts { pads: [Some((0, 0)), Some((0, 1))], ..facts },
+            SelectFacts { seats: 1, pads: [Some((0, 0)), None], ..facts },
+            SelectFacts { hand: false, ..facts },
+        ];
+        for other in others {
+            let scope = take_scope(&other);
+            assert!(!scope, "{other:?}");
+            let coins = scope.then(|| offered(&measured_facts()));
+            assert_eq!(take(true, 0, coins.as_ref()), Take::Native, "{other:?}");
+            assert!(!ChordB::new().update(scope, BUTTON_L3 | BUTTON_B, true), "{other:?}");
+        }
+    }
+}
+
+#[test]
+fn the_captured_layout_knows_neither_roster_of_the_card_and_the_scope_does_not_ask_it() {
+    for tiles in [84, 85] {
+        assert_eq!(crate::layout::Layout::identify(Screen::Css, tiles, [0, 0], |_| ([0, 0], [0, 0])), None);
+        assert!(take_scope(&training(tiles, (0, 0))), "{tiles} tiles");
+    }
+}
