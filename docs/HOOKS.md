@@ -13,8 +13,8 @@ install together or not at all, and do not need the bridge. The game version mus
 | `0x1a2b5a4` | `mov x28, x0` after the prologue of the CSS players update `0x1a2b570` | x0 = CSS object | Finds P1's hand and the fighter tiles. While the hand carries a token, it polls P1 and runs one step if one is due. |
 | `0x1b29cbc` | `mov x19, x0` after the prologue of the stage-select update `0x1b29cb0` (vtable `0x50aa728` slot 0) | x0 = stage-select object | The same, with the stage tiles, whenever the hand is enabled. |
 | `0x3786244` | `mov x0, x20` before `bl 0x3763840` (the stick/D-pad query) in the hand cursor update `0x3786140` | x19 = cursor, x20 = input context | Only for P1's hand cursor, only while a screen hook has just seen that hand able to step, and only while L3 is held: points x20 at a static copy of the context. The copy's input object has its four D-pad words cleared. The stick passes through unchanged. When the query returns zero, the rest of the update does not read x20. |
-| `0x1a14664` | `cmn w21, #1` in the fighter-picking update | x19 = CSS, x8 = player, w21 = pointed slot, w9 = own-coin gate | On P1's L3 + B with an empty hand in the captured two-seat select, give the game's pickup the offered CPU slot; when it is not offered, set w21 to -1 and w9 to 0. Otherwise both registers are unchanged. |
-| `0x1a2d760` | `ldrb w8, [x28, #0xf86]` after the Back-hold loop of the CSS update | x28 = CSS, w20 bit 0 = "Back held" from every player's B | While P1's L3 + B chord lasts on the captured two-seat select (L3 down, or the press that began under it still held), clears that bit. Otherwise unchanged. |
+| `0x1a14664` | `cmn w21, #1` in the fighter-picking update | x19 = CSS, x8 = player, w21 = pointed slot, w9 = own-coin gate | On P1's L3 + B with an empty hand in the qualified two-seat select, give the game's pickup the offered CPU slot; when it is not offered, set w21 to -1 and w9 to 0. Otherwise both registers are unchanged. |
+| `0x1a2d760` | `ldrb w8, [x28, #0xf86]` after the Back-hold loop of the CSS update | x28 = CSS, w20 bit 0 = "Back held" from every player's B | While P1's L3 + B chord lasts on the qualified two-seat select (L3 down, or the press that began under it still held), clears that bit. Otherwise unchanged. |
 
 The two screen hooks sit after the prologue rather than at the function entry.
 This leaves the entry free for other plugins that replace it.
@@ -142,6 +142,10 @@ them directly.
   The standalone owner steps only while `+0x30` is a slot (0..7) and the
   hand's `+0x167` is set. The observed Training owner also lets an enabled,
   shown empty hand target offered coins left/right in slot order.
+  The take and Back-hold scope (2026-11-23) needs exactly two active player
+  entries, P1's active, enabled and shown hand, input on seat 0 and none on
+  seat 1. The game's input test at `.text+0x1a1308c` accepts a nonzero mode
+  or a pad id other than -1. Fighter tile count is not part of this scope.
   Not read: the fighter select's internal state. Not checked at runtime: sub-screens opened with an empty hand (the CPU level slider, the name list, the rules).
 - **CSS panels.** Vector at `css+0x250` of 16-byte entries, panel at `+8`.
   Each panel has its slot at `+0x150`.
@@ -164,12 +168,16 @@ consume input.
 - L3 is bit 4.
 - D-pad left, up, right and down are bits 12, 13, 14 and 15.
 
-The game itself still sees every button, with one exception: on the captured two-seat
+The game itself still sees every button, with one exception: on the qualified two-seat
 fighter select its Back hold does not see B while L3 is held, nor until that B is released.
 P1's hand cursor's D-pad query returns
-nothing while L3 is held and the hand can step. On the captured two-seat
+nothing while L3 is held and the hand can step. On the qualified two-seat
 fighter select, L3 + B redirects the empty hand's pickup to the offered CPU
 coin, or to no coin when it is not offered.
+
+An L3 + B press queues its select facts and outcome in `events.log`, for example
+`chord screen=css tiles=85 seats=2 pad0=0:0 pad1=0:-1 hand=1 take=p2`.
+Unreadable pads are `?`; `take` is `p<n>`, `none`, or `native`.
 
 Instant Back 0.3.1 guards `0x1a2d6f0..0x1a2d730`, `0x1a2d770..0x1a2d7b0`
 and `0x1a2d930..0x1a2d970`. The Back-hold guard is the 64 bytes between the first two, so neither plugin's
