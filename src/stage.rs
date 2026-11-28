@@ -117,10 +117,6 @@ pub fn preview_form(layout: Layout, panel: i32, kind: u64) -> i32 {
 }
 
 pub fn qualified_panel(s: StageFacts) -> Option<core::num::NonZeroU64> {
-    qualified_stage(s).and_then(|_| core::num::NonZeroU64::new(s.records[0].kind))
-}
-
-pub fn qualified_stage(s: StageFacts) -> Option<Stage> {
     let p = s.records[0];
     if s.tab != 0
         || s.slot != 0
@@ -134,6 +130,12 @@ pub fn qualified_stage(s: StageFacts) -> Option<Stage> {
     {
         return None;
     }
+    core::num::NonZeroU64::new(p.kind)
+}
+
+pub fn qualified_stage(s: StageFacts) -> Option<Stage> {
+    qualified_panel(s)?;
+    let p = s.records[0];
     let panel = match s.layout {
         Layout::OrdinarySss => match (p.panel, p.kind) {
             (0, 0x6900_0116_6fbc_7641) => return Some(Stage::RandomNormal),

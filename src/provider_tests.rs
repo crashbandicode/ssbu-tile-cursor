@@ -1016,6 +1016,7 @@ fn stage_wire_preserves_idle_and_ties_a_settled_pick_to_its_own_step() {
         at: Some(0),
         hover: Some(0),
         stage: Some(Stage::Training),
+        stage_kind: core::num::NonZeroU64::new(0x6900_6d11_6b90_4091),
         local_seat: Some(0),
         p1_token: P1Token::None,
         resting: true,
@@ -1050,6 +1051,7 @@ fn stage_wire_preserves_idle_and_ties_a_settled_pick_to_its_own_step() {
     };
     let moving = Sample {
         stage: None,
+        stage_kind: None,
         stage_moving: true,
         resting: false,
         hover: None,
@@ -1072,6 +1074,7 @@ fn stage_wire_preserves_idle_and_ties_a_settled_pick_to_its_own_step() {
         at: Some(1),
         hover: Some(1),
         stage: Some(Stage::Battlefield),
+        stage_kind: core::num::NonZeroU64::new(0x6900_0415_4b5c_4392),
         step: Step {
             settled_ack: Some(1),
             ..step
@@ -1113,12 +1116,18 @@ fn a_settled_unnamed_stage_publishes_its_kind_without_a_name() {
         observation: 1, tick: 1, at: Some(41), target: Some(41), hover: Some(41),
         resting: true, p1_token: P1Token::Held, p1_carried: Some(0),
         stage_kind: core::num::NonZeroU64::new(0x6900_2b16_c133_cba8),
+        step: Step {
+            ack: 1, applied: 1, dir: Some(Dir::Right), from: Some(40), to: Some(41),
+            token: Some(0), last_written: 1, settled_ack: Some(1), ..Step::default()
+        },
         ..Sample::default()
     };
     let actual = block(&mut Publisher::default(), 1, Some(sample), true);
     assert_lines(&actual, &[
         "settled=1", "hovered=41", "layout=sss.9892b3a32e5c0164",
         "focus=sss.grid.normal", "kind=unknown", "name=unknown", "form=unknown",
+        "seat=0", "local.token=held", "p1.token=held", "settled.ack=1",
+        "target.kind=unknown", "target.name=unknown",
     ]);
     assert_eq!(actual.lines().count(), 59);
     assert_eq!(actual.lines().nth(58), Some("stage.kind=0x69002b16c133cba8"));
@@ -1206,12 +1215,15 @@ fn stage_kind_is_unknown_off_the_settled_stage_select() {
         observation: 1, tick: 1, at: Some(41), target: Some(41), hover: Some(41),
         resting: true, stage_kind: kind, ..Sample::default()
     };
-    for sample in [
-        Sample { screen: Some(Screen::Css), grid: Some(Layout::Css), ..stage },
-        Sample { resting: false, stage_moving: true, hover: None, ..stage },
-        Sample { stage_kind: None, hover: None, local_seat: None, ..stage },
+    for (now, sample) in [
+        (1, Sample { screen: Some(Screen::Css), grid: Some(Layout::Css), ..stage }),
+        (1, Sample { resting: false, stage_moving: true, hover: None, ..stage }),
+        (1, Sample { stage_kind: None, hover: None, local_seat: None, ..stage }),
+        (1, Sample { grid: None, ..stage }),
+        (1, Sample { hover: Some(40), ..stage }),
+        (MAX_AGE + 2, stage),
     ] {
-        let actual = block(&mut Publisher::default(), 1, Some(sample), true);
+        let actual = block(&mut Publisher::default(), now, Some(sample), true);
         assert_eq!(actual.lines().count(), 59);
         assert_eq!(actual.lines().nth(58), Some("stage.kind=unknown"));
         assert!(actual.len() < 2048);
@@ -1395,8 +1407,14 @@ fn ordinary_random_targets_survive_move_and_unqualified_arrival() {
         let waiting = wire(arrival);
         assert_lines(&waiting, &["focus=unknown", "layout=unknown", "settled=0", "phase=resting"]);
         check(&waiting);
+        let kind = match stage {
+            Stage::RandomBattlefield => 0x6900_021c_23e8_aab5,
+            Stage::RandomOmega => 0x6900_0313_bb95_239c,
+            _ => unreachable!(),
+        };
         let qualified = wire(Sample {
-            local_seat: Some(0), stage: Some(stage), ..arrival
+            local_seat: Some(0), stage: Some(stage),
+            stage_kind: core::num::NonZeroU64::new(kind), ..arrival
         });
         assert_lines(&qualified, &["settled=1", "phase=settled"]);
         check(&qualified);
@@ -1409,7 +1427,9 @@ fn training_stage_target_and_out_of_table_target_are_bounded() {
     let sample = Sample {
         screen: Some(Screen::Sss), grid: Some(Layout::Sss), local_seat: Some(0),
         tick: 1, observation: 1, resting: true, at: Some(0), hover: Some(0),
-        stage: Some(Stage::Training), target: Some(1), ..Sample::default()
+        stage: Some(Stage::Training),
+        stage_kind: core::num::NonZeroU64::new(0x6900_6d11_6b90_4091),
+        target: Some(1), ..Sample::default()
     };
     let wire = |s| block(&mut Publisher::default(), 1, Some(s), true);
     assert_lines(&wire(sample), &[
@@ -1504,7 +1524,7 @@ fn blocked_counter_is_appended_and_survives_owner_changes() {
     let a = block(&mut Publisher::default(), 1, Some(original), true);
     let b = block(&mut Publisher::default(), 1, Some(changed), true);
     assert_eq!(a.lines().take(42).collect::<Vec<_>>(), b.lines().take(42).collect::<Vec<_>>());
-    assert_eq!(b.lines().count(), 58);
+    assert_eq!(b.lines().count(), 59);
     assert_eq!(b.lines().nth(42), Some("blocked=2"));
     changed.step.new_owner();
     assert_eq!(changed.step.blocked, 2);

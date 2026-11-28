@@ -1,5 +1,15 @@
 # Handoff: ssbu-tile-cursor, branch `tile/cpu-coin` (2026-11-22)
 
+## Stage kinds for all panels
+
+`feat/stage-kind-all-tiles` starts at `c60d158`. The reader publishes the
+agreed typed stage kind for every qualified, settled stage-select panel;
+existing stage names and IDs remain limited to their stock table. The
+`tile.cursor/1` block appends `stage.kind` as its 59th line. Host tests cover
+both captured grids, refused agreements and the published block; see
+`artifacts/phase23/sss-ps2/tile/gate/` for the gate receipts. No Eden proof,
+release, card install or push is authorized by this work.
+
 ## CPU coin work
 
 This branch starts at `236c98d`. `docs/design/cpu-coin.md` describes the design;
