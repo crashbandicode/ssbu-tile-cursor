@@ -3,7 +3,7 @@
 //! 1180 = Battlefield with the first nonnormal form selected.
 use crate::model::{neighbour, pack_step, Dir, Rect, Screen};
 use crate::provider::Step;
-use crate::stage::{actor_code_matches, qualified_stage, start_move, Preview, Stage, StageFacts};
+use crate::stage::{actor_code_matches, qualified_panel, qualified_stage, start_move, Preview, Stage, StageFacts};
 
 const TRAINING: &[u8; 120] = include_bytes!("stage_fixtures/preview-0-0.bin");
 const BATTLEFIELD: &[u8; 120] = include_bytes!("stage_fixtures/preview-1-0.bin");
@@ -296,5 +296,60 @@ fn stock_stage_matches_every_qualified_stock_panel() {
     }
     for (layout, panel) in [(Layout::Css, 0), (Layout::Sss, 5), (Layout::OrdinarySss, 7)] {
         assert_eq!(stock_stage(layout, panel), None);
+    }
+}
+
+#[test]
+fn every_training_panel_agrees_on_its_vector_kind() {
+    let grid = include_bytes!("layouts/sss.bin");
+    assert_eq!(grid.len(), 16 + 116 * 24);
+    for (i, row) in grid[16..].as_chunks::<24>().0.iter().enumerate() {
+        let kind = u64::from_le_bytes(row[..8].try_into().unwrap());
+        let panel = i as i32;
+        let mut s = facts(TRAINING, panel, kind);
+        s.records[0] = Preview { kind, panel, form: 0 };
+        assert_eq!(qualified_panel(s).map(|k| k.get()), Some(kind), "panel {i}");
+        assert_eq!(qualified_stage(s).is_some(), i < 5, "panel {i}");
+    }
+}
+
+#[test]
+fn an_unnamed_panel_needs_the_same_agreement() {
+    let kind = 0x6900_2b16_c133_cba8;
+    let mut s = facts(TRAINING, 41, kind);
+    s.records[0] = Preview { kind, panel: 41, form: 0 };
+    assert_eq!(qualified_panel(s).map(|k| k.get()), Some(kind));
+    assert_eq!(qualified_stage(s), None);
+    let mut second = s.records;
+    second[1] = s.records[0];
+    let mut other_form = s.records;
+    other_form[0].form = 1;
+    let mut zero = s.records;
+    zero[0].kind = 0;
+    for bad in [
+        StageFacts { tab: 1, ..s },
+        StageFacts { slot: 1, ..s },
+        StageFacts { actor_hover: 42, ..s },
+        StageFacts { getter: 42, ..s },
+        StageFacts { grid_kind: kind ^ 1, ..s },
+        StageFacts { records: second, ..s },
+        StageFacts { records: other_form, ..s },
+        StageFacts { grid_kind: 0, records: zero, ..s },
+    ] {
+        assert_eq!(qualified_panel(bad), None);
+    }
+}
+
+#[test]
+fn every_ordinary_panel_agrees_on_its_vector_kind() {
+    let layout = ordinary_layout(ORDINARY, 118).unwrap();
+    for (i, row) in ORDINARY[16..].as_chunks::<24>().0.iter().enumerate() {
+        let kind = u64::from_le_bytes(row[..8].try_into().unwrap());
+        let panel = i as i32;
+        let mut s = facts(TRAINING, panel, kind);
+        s.layout = layout;
+        s.records[0] = Preview { kind, panel, form: crate::stage::preview_form(layout, panel, kind) };
+        assert_eq!(qualified_panel(s).map(|k| k.get()), Some(kind), "panel {i}");
+        assert_eq!(qualified_stage(s).is_some(), i < 7, "panel {i}");
     }
 }
