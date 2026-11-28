@@ -116,6 +116,10 @@ pub fn preview_form(layout: Layout, panel: i32, kind: u64) -> i32 {
     }
 }
 
+pub fn qualified_panel(s: StageFacts) -> Option<core::num::NonZeroU64> {
+    qualified_stage(s).and_then(|_| core::num::NonZeroU64::new(s.records[0].kind))
+}
+
 pub fn qualified_stage(s: StageFacts) -> Option<Stage> {
     let p = s.records[0];
     if s.tab != 0

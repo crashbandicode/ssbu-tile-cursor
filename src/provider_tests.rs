@@ -1107,6 +1107,118 @@ fn stage_wire_preserves_idle_and_ties_a_settled_pick_to_its_own_step() {
 }
 
 #[test]
+fn a_settled_unnamed_stage_publishes_its_kind_without_a_name() {
+    let sample = Sample {
+        screen: Some(Screen::Sss), grid: Some(Layout::Sss), local_seat: Some(0),
+        observation: 1, tick: 1, at: Some(41), target: Some(41), hover: Some(41),
+        resting: true, p1_token: P1Token::Held, p1_carried: Some(0),
+        stage_kind: core::num::NonZeroU64::new(0x6900_2b16_c133_cba8),
+        ..Sample::default()
+    };
+    let actual = block(&mut Publisher::default(), 1, Some(sample), true);
+    assert_lines(&actual, &[
+        "settled=1", "hovered=41", "layout=sss.9892b3a32e5c0164",
+        "focus=sss.grid.normal", "kind=unknown", "name=unknown", "form=unknown",
+    ]);
+    assert_eq!(actual.lines().count(), 59);
+    assert_eq!(actual.lines().nth(58), Some("stage.kind=0x69002b16c133cba8"));
+}
+
+#[test]
+fn a_named_stage_keeps_its_58_lines_and_adds_its_kind() {
+    let sample = Sample {
+        screen: Some(Screen::Sss), grid: Some(Layout::Sss), local_seat: Some(0),
+        observation: 1, tick: 1, at: Some(1), target: Some(1), hover: Some(1),
+        resting: true, stage: Some(crate::stage::Stage::Battlefield),
+        stage_kind: core::num::NonZeroU64::new(0x6900_0415_4b5c_4392),
+        p1_token: P1Token::None, ..Sample::default()
+    };
+    let actual = block(&mut Publisher::default(), 1, Some(sample), true);
+    let expected = "\
+schema=tile.cursor/1
+rev=1
+boot=0
+ack=0
+ack.result=unknown
+focus=sss.grid.normal
+observation=1
+observation.active=1
+screen=sss
+generation=0
+layout=sss.9892b3a32e5c0164
+grid=sss.9892b3a32e5c0164
+at=1
+hovered=1
+kind=0
+name=Battlefield
+form=normal
+controller=0
+seat=0
+carried=none
+p1.carried=unknown
+p1.token=none
+p1.placed.at=unknown
+p1.placed.kind=unknown
+p1.placed.name=unknown
+p1.placed.form=unknown
+local.token=none
+placed.at=unknown
+placed.kind=unknown
+placed.name=unknown
+placed.form=unknown
+settled=1
+applied=0
+direction=unknown
+from=unknown
+to=unknown
+result=unknown
+settled.ack=unknown
+phase=settled
+target.at=1
+target.kind=0
+target.name=Battlefield
+blocked=0
+hand.token=unknown
+p1.coin=unknown
+p1.coin.at=unknown
+cpu.token=unknown
+cpu.placed.at=unknown
+cpu.placed.kind=unknown
+cpu.placed.name=unknown
+cpu.placed.form=unknown
+carried.kind=unknown
+carried.name=unknown
+carried.form=unknown
+target.token=none
+token.settled=0
+take.ack=0
+take.applied=0";
+    assert_eq!(actual.lines().take(58).collect::<Vec<_>>().join("\n"), expected);
+    assert_eq!(actual.lines().count(), 59);
+    assert_eq!(actual.lines().nth(58), Some("stage.kind=0x690004154b5c4392"));
+}
+
+#[test]
+fn stage_kind_is_unknown_off_the_settled_stage_select() {
+    let kind = core::num::NonZeroU64::new(0x6900_2b16_c133_cba8);
+    let stage = Sample {
+        screen: Some(Screen::Sss), grid: Some(Layout::Sss), local_seat: Some(0),
+        observation: 1, tick: 1, at: Some(41), target: Some(41), hover: Some(41),
+        resting: true, stage_kind: kind, ..Sample::default()
+    };
+    for sample in [
+        Sample { screen: Some(Screen::Css), grid: Some(Layout::Css), ..stage },
+        Sample { resting: false, stage_moving: true, hover: None, ..stage },
+        Sample { stage_kind: None, hover: None, local_seat: None, ..stage },
+    ] {
+        let actual = block(&mut Publisher::default(), 1, Some(sample), true);
+        assert_eq!(actual.lines().count(), 59);
+        assert_eq!(actual.lines().nth(58), Some("stage.kind=unknown"));
+        assert!(actual.len() < 2048);
+    }
+}
+
+#[test]
 fn css_mid_move_has_a_reliable_phase() {
     let sample = Sample {
         screen: Some(Screen::Css),
