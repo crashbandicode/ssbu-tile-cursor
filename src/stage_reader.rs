@@ -1,7 +1,7 @@
 //! Native 13.0.5 stage actor. Any borrowed Lua object is read on its live getter stack.
 use super::*;
 use crate::provider::{P1Token, Sample};
-use crate::stage::{actor_code_matches, qualified_stage, start_move, Preview, StageFacts};
+use crate::stage::{actor_code_matches, qualified_panel, qualified_stage, start_move, Preview, StageFacts};
 
 const INVALID_KIND: u64 = 0x69ff_ff00_0000_0000;
 const KEYS: [&[u8]; 3] = [b"get_tab_switch", b"TAB_SWITCH_NORMAL", b"TAB_SWITCH_SUB"];
@@ -299,7 +299,7 @@ pub(super) unsafe fn finish(owner: u64, sample: &mut Sample) -> bool {
         s.actor_identity = actor.closure;
         if let Ok(i) = usize::try_from(actor.getter) {
             if i < view.tiles.count {
-                sample.stage = qualified_stage(StageFacts {
+                let facts = StageFacts {
                     layout,
                     tab: actor.tab,
                     slot: actor.slot,
@@ -307,11 +307,13 @@ pub(super) unsafe fn finish(owner: u64, sample: &mut Sample) -> bool {
                     actor_hover: actor.hover,
                     grid_kind: read_u64(view.tiles.begin + i as u64 * view.tiles.stride),
                     records: rec,
-                })
-                .filter(|_| sample.at == Some(i as u16) && sample.resting);
+                };
+                sample.stage_kind = qualified_panel(facts)
+                    .filter(|_| sample.at == Some(i as u16) && sample.resting);
+                sample.stage = sample.stage_kind.and_then(|_| qualified_stage(facts));
             }
         }
-        if sample.stage.is_some() {
+        if sample.stage_kind.is_some() {
             sample.hover = sample.at;
             s.last_rest = sample.at.map(|at| (sample.generation, sample.step.ack, at));
             s.moving = None;
@@ -322,7 +324,7 @@ pub(super) unsafe fn finish(owner: u64, sample: &mut Sample) -> bool {
     if let Some((generation, ack, from, to)) = s.moving {
         let target = read_point(view.cursor + cursor::TARGET as u64);
         let endpoints = [i32::from(from), i32::from(to)];
-        sample.stage_moving = sample.stage.is_none()
+        sample.stage_moving = sample.stage_kind.is_none()
             && !sample.resting
             && generation == sample.generation
             && ack == sample.step.ack
@@ -331,7 +333,7 @@ pub(super) unsafe fn finish(owner: u64, sample: &mut Sample) -> bool {
             && rec[0].kind == read_u64(view.tiles.begin + rec[0].panel as u64 * view.tiles.stride)
             && tile_at(&view.tiles, target) == Some(usize::from(to));
     }
-    if sample.stage.is_some() || sample.stage_moving {
+    if sample.stage_kind.is_some() || sample.stage_moving {
         sample.local_seat = Some(0);
         sample.p1_token = tok;
         sample.p1_carried = (tok == P1Token::Held).then_some(0);

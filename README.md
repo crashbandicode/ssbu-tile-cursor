@@ -161,8 +161,10 @@ continue to handle cursor movement when initial registration is absent.
 The provider distinguishes movement attempts (`ack`), blocked chords (`blocked`), successful target
 writes (`applied`), and the handled step that reached its native hover
 (`settled.ack`). `p1.carried` is the native slot-zero hand's carried token.
-The final two lines are `take.ack` (L3 + B presses) and `take.applied`
-(CPU-coin takes); both are cumulative for the boot.
+`take.ack` (L3 + B presses) and `take.applied` (CPU-coin takes) are
+cumulative for the boot. The 59th line, `stage.kind`, is the agreed stage
+panel's 64-bit game value as `0x` and 16 lowercase hexadecimal digits.
+It is `unknown` outside a settled, qualified stage-select hover.
 An L3 + direction that cannot move logs `step … to=none` and publishes
 `result=edge` with `ack` advanced and `applied` unchanged.
 `phase` is `unknown`, `moving`, `resting` or `settled`. `target.at`,
@@ -201,15 +203,18 @@ clamp. [topologies/training-sss.json](topologies/training-sss.json) records
 the observed rightward edges Training → Battlefield → Small Battlefield.
 On the offline Training route, the active stage actor on the Normal tab must
 agree with its single slot-zero native preview, typed tile, form and the current
-hand. The covered panels are Training, Battlefield, Small Battlefield, Big
-Battlefield and Final Destination. The ordinary Smash grid also covers the
-three Random controls and those four normal stages. From a qualified rest, the
-next applied step can report `sss.grid.moving` until the hand and live actor
-agree on the settled tile. The runner independently checks the committed
-Training stage scene. An ambiguous medal, another occupied preview slot or an
-unexpected preview form clears actionable stage fields; Random Battlefield
-and Random Omega require their native forms 1 and 2. A stale owner expires
-after 300 ms.
+hand. Every panel that agrees is a settled hover. `kind`, `name` and `form`
+identify only Training, Battlefield, Small Battlefield, Big Battlefield and
+Final Destination; the ordinary Smash grid also names the three Random controls.
+Other panels leave those three fields unknown. `stage.kind` is the game's typed
+stage value, not a name or a loaded-stage proof; a consumer can compare it to
+its own pin. A changed stage list changes the grid fingerprint and leaves it
+unknown. From a qualified rest, the next applied step can report
+`sss.grid.moving` until the hand and live actor agree on the settled tile.
+The runner independently checks the committed Training stage scene. An ambiguous
+medal, another occupied preview slot or an unexpected preview form clears
+actionable stage fields; Random Battlefield and Random Omega require their native
+forms 1 and 2. A stale owner expires after 300 ms.
 
 ## Build
 

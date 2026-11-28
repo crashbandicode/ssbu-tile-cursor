@@ -98,6 +98,7 @@ fn native_normal_preview_supports_the_route_through_final_destination() {
         facts.grid_kind ^= 1;
         facts.records[0].kind ^= 1;
         assert_eq!(qualified_stage(facts), None);
+        assert_eq!(qualified_panel(facts).map(|k| k.get()), Some(facts.grid_kind));
     }
 }
 
@@ -241,6 +242,7 @@ fn ordinary_random_controls_and_normal_stages_follow_typed_right_steps() {
         let sample = Sample {
             screen: Some(Screen::Sss), grid: Some(layout), resting: true,
             at: Some(i as u16), hover: Some(i as u16), stage: Some(stage),
+            stage_kind: core::num::NonZeroU64::new(kind),
             local_seat: Some(0), p1_token: P1Token::Held, p1_carried: Some(0),
             step, ..Sample::default()
         };

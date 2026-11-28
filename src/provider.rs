@@ -576,7 +576,7 @@ impl Publisher {
             && s.screen == Some(Screen::Sss)
             && s.grid.and_then(Layout::stage_count).is_some()
             && s.local_seat == Some(0)
-            && (s.stage.is_some() || s.stage_moving);
+            && (s.stage_kind.is_some() || s.stage_moving);
         let stage = sss_grid.then_some(s.stage).flatten();
         let entry = css_grid
             && s.css_entry
@@ -599,7 +599,7 @@ impl Publisher {
             && s.resting
             && (s.at.is_some() && s.at == s.hover || entry)
             && (!entry_step || s.fighter.map(Fighter::tile) == Some(78))
-            && (s.screen != Some(Screen::Sss) || stage.is_some());
+            && (s.screen != Some(Screen::Sss) || s.stage_kind.is_some());
         // Tile-local focus is bound to the released direct hand. The separate ssbu.ui
         // foreground and input-owner block must authorize any subsequent controller action.
         let hovered = s.fighter.filter(|f| s.at == Some(f.tile()));
@@ -792,6 +792,11 @@ impl Publisher {
             step.take_ack,
             step.take_applied
         );
+        if let Some(kind) = s.stage_kind.filter(|_| sss_grid && settled) {
+            let _ = write!(buf, "\nstage.kind=0x{:016x}", kind.get());
+        } else {
+            let _ = write!(buf, "\nstage.kind=unknown");
+        }
         if buf.as_bytes().len() < 2048 && send(buf.as_bytes()) {
             self.revision = rev;
             self.sent = Some(identity);
