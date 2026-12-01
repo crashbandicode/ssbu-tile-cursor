@@ -3,6 +3,26 @@
 Smash 13.0.5 in Eden, this plugin as the only Skyline plugin, driven through
 the Eden control API.
 
+## 2026-11-23, the take scope (NRO `0b34f454…671f`, commit `2955235`, 0.2.1)
+
+XPS, Eden `e8dcc673…`, the 21 plugins of the Switch card (lineup `20261123-1140Z`, Instant Back 0.3.1 among
+them), GDB stub on, muted. Rows and hook: `eden/f1-take/`. The bridge-free runs read this plugin's `events.log`:
+a `step … token=` or `blocked` line shows what the hand holds before and after each press.
+
+| Run | Build | Fighter tiles | Result |
+|---|---|---|---|
+| `f1-old-nobridge-1` | card build `e7e94625…` (`0353c5a`) | 87 | Correct: no back-out with a full hand, `take` at READY |
+| `f1-old-nobridge-2` | the same | 78 (Echo Fighters stacked) | Full hand + L3 + B, tapped or held, left the fighter select; at READY no `take`, P1's own coin in the hand |
+| `f1-new-nobridge-1` | this build | 87, then 78 in the same boot | 25 of 25 rows |
+| `f1-new-bridge-1` | this build, bridge loaded | 87 | 11 of 11 rows; `take.ack`/`take.applied` 0→1 on the take, `take.applied` unchanged on the three no-ops |
+
+On both rosters with this build: a full hand keeps its coin through a 4-frame and a 120-frame L3 + B; at READY
+the CPU's coin goes to the hand (`take screen=css token=p2`, then steps log `token=p2`); with that coin held
+L3 + B does nothing; A places it and L3 + B takes it again; B alone is the game's. On the Smash fighter select
+(8 seats) the press logged `chord screen=css tiles=78 seats=8 pad0=0:0 pad1=0:-1 hand=1 take=native` and backed
+out as the game's B. Consoles: no `panic`, `abort`, `crash` or `Unmapped` line. Not run: an 85-tile roster, a
+console, a boot without Instant Back.
+
 ## 2026-11-13, the README clips (the same NRO)
 
 The v0.1.0 release NRO (`b8313ca2…`) in Training's stage and character selects,

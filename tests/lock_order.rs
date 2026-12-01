@@ -122,7 +122,9 @@ fn audit(sources: &[&str], roots: &[&str]) -> (BTreeSet<String>, Vec<String>) {
                 }
                 // A local such as the vector's `start` is not Worker::start().
                 // Also follow qualified function items passed to Option/iterator callbacks.
-                let called = body.get(i + 1).is_some_and(|n| n == "(" || n == ":");
+                let called = body.get(i + 1).is_some_and(|n| n == "(")
+                    || body.get(i + 1).is_some_and(|n| n == ":")
+                        && body.get(i + 2).is_some_and(|n| n == ":");
                 let qualified = i >= 2 && body[i-1] == ":" && body[i-2] == ":";
                 if (called || qualified) && bodies.contains_key(t) {
                     queue.push(t.clone());
@@ -133,9 +135,8 @@ fn audit(sources: &[&str], roots: &[&str]) -> (BTreeSet<String>, Vec<String>) {
     (visited, violations)
 }
 
-#[test]
-fn lock_order_optional_owners_reach_only_nonblocking_capture() {
-    let sources = [
+fn sources() -> [&'static str; 8] {
+    [
         include_str!("../src/runtime.rs"),
         include_str!("../src/observed.rs"),
         include_str!("../src/p1.rs"),
@@ -144,7 +145,12 @@ fn lock_order_optional_owners_reach_only_nonblocking_capture() {
         include_str!("../src/model.rs"),
         include_str!("../src/stage_reader.rs"),
         include_str!("../src/stage.rs"),
-    ];
+    ]
+}
+
+#[test]
+fn lock_order_optional_owners_reach_only_nonblocking_capture() {
+    let sources = sources();
     let (reached, violations) = audit(
         &sources,
         &[
@@ -183,14 +189,14 @@ fn lock_order_optional_owners_reach_only_nonblocking_capture() {
     assert!(token_violations.is_empty(), "{token_violations:?}");
     let (take_reached, take_violations) = audit(&sources, &["tile_cursor_take"]);
     assert!(take_violations.is_empty(), "{take_violations:?}");
-    for name in ["tile_cursor_take", "p1_buttons", "poll_buttons", "css_view", "take_coins", "offered",
-                 "grid", "coins", "coin_offer", "take", "take_registers", "push_event"] {
+    for name in ["tile_cursor_take", "p1_buttons", "poll_buttons", "css_view", "take_coins", "coins",
+                 "hand", "select_facts", "take_scope", "coin_offer", "take", "take_registers", "push_event"] {
         assert!(take_reached.contains(name), "missing take path to {name}");
     }
     let (chord_reached, chord_violations) = audit(&sources, &["tile_cursor_chord"]);
     assert!(chord_violations.is_empty(), "{chord_violations:?}");
-    for name in ["tile_cursor_chord", "p1_buttons", "poll_buttons", "css_view", "chord_scope",
-                 "grid", "hand", "read_local_seat"] {
+    for name in ["tile_cursor_chord", "p1_buttons", "poll_buttons", "css_view", "select_facts", "take_scope",
+                 "take_coins", "coins", "coin_offer", "take", "pack_chord", "push_event"] {
         assert!(chord_reached.contains(name), "missing chord path to {name}");
     }
 }
@@ -200,4 +206,42 @@ fn lock_order_detects_transitive_violations() {
     let fixture = "fn hook() { inner(); } fn inner(arg: [u64; 2]) { unsafe { svcQueryMemory(); } cell.lock(); }";
     let (_, bad) = audit(&[fixture], &["hook"]);
     assert_eq!(bad, ["inner reaches svcQueryMemory", "inner reaches lock"]);
+}
+
+#[test]
+fn the_take_and_back_hold_hooks_never_reach_the_fighter_tile_layout() {
+    let sources = sources();
+    for root in ["tile_cursor_take", "tile_cursor_chord"] {
+        let (reached, _) = audit(&sources, &[root]);
+        assert!(reached.contains("take_scope"), "{root} does not reach take_scope");
+        for name in ["grid", "offered", "identify"] {
+            assert!(!reached.contains(name), "{root} reaches {name}");
+        }
+    }
+}
+
+#[test]
+fn the_walk_sees_a_seeded_layout_read() {
+    let fixture = "fn tile_cursor_take() { take_coins(); } fn take_coins() { offered(grid()); } fn offered() {} fn grid() { identify(); } fn identify() {}";
+    let (reached, _) = audit(&[fixture], &["tile_cursor_take"]);
+    assert!(reached.contains("grid"));
+    assert!(reached.contains("identify"));
+}
+
+#[test]
+fn the_walk_follows_qualified_functions_but_not_struct_fields() {
+    let fixture = "fn hook() { let data = Entry { grid: 0 }; helper::danger; } fn danger() { cell.lock(); } fn grid() {}";
+    let (reached, violations) = audit(&[fixture], &["hook"]);
+    assert!(!reached.contains("grid"));
+    assert_eq!(violations, ["danger reaches lock"]);
+}
+
+#[test]
+fn the_take_hooks_read_the_select_through_the_view_the_step_hook_uses() {
+    let sources = sources();
+    for root in ["tile_cursor_css", "tile_cursor_take", "tile_cursor_chord"] {
+        let (reached, _) = audit(&sources, &[root]);
+        assert!(reached.contains("css_view"), "{root} does not read css_view");
+        assert!(!reached.contains("identify"), "{root} reaches the captured layout");
+    }
 }

@@ -27,11 +27,11 @@ unsafe fn slot_zero(vector: u64, id_offset: usize) -> Option<u64> {
     slot(vector, id_offset, 0)
 }
 
-unsafe fn read_local_seat(css: u64) -> Option<u8> {
+unsafe fn seats(css: u64) -> Option<([SeatInput; model::css::SLOTS], usize)> {
     let head = css + model::css::PLAYERS as u64;
     let start = read_u64(head);
     let bytes = read_u64(head + 8).checked_sub(start)?;
-    if !valid(start) || !matches!(bytes, 32 | 128) {
+    if !valid(start) || bytes == 0 || !bytes.is_multiple_of(16) || bytes > model::css::SLOTS as u64 * 16 {
         return None;
     }
     let count = usize::try_from(bytes / 16).ok()?;
@@ -61,6 +61,11 @@ unsafe fn read_local_seat(css: u64) -> Option<u8> {
             ],
         };
     }
+    Some((rows, count))
+}
+
+unsafe fn read_local_seat(css: u64) -> Option<u8> {
+    let (rows, count) = seats(css)?;
     local_seat(&rows[..count])
 }
 
@@ -73,15 +78,24 @@ unsafe fn rect_at(addr: u64) -> Rect {
     }
 }
 
-pub(super) unsafe fn hand(css: u64, view: &View) -> Option<(u64, u64)> {
-    let vector = css + model::css::PLAYERS as u64;
-    let begin = read_u64(vector);
-    if !valid(begin) || read_u64(vector + 8).checked_sub(begin) != Some(32)
-        || read_local_seat(css) != Some(0)
-    {
-        return None;
+pub(super) unsafe fn select_facts(css: u64, view: &View) -> (model::SelectFacts, Option<(u64, u64)>) {
+    let mut facts = model::SelectFacts { tiles: view.tiles.count, ..model::SelectFacts::default() };
+    let Some((rows, count)) = seats(css) else {
+        return (facts, None);
+    };
+    facts.seats = count;
+    for slot in 0..2 {
+        let mut matches = rows[..count].iter().filter(|row| row.slot == slot as i32);
+        if let Some(row) = matches.next() {
+            if matches.next().is_none() && row.config == slot as i32 + 1 && row.active == 1 {
+                facts.pads[slot] = Some((row.pad[0], row.pad[1]));
+            }
+        }
     }
-    let player = slot_zero(vector, model::css::PLAYER_INDEX)?;
+    let vector = css + model::css::PLAYERS as u64;
+    let Some(player) = slot_zero(vector, model::css::PLAYER_INDEX) else {
+        return (facts, None);
+    };
     let hand_addr = read_u64(player + model::css::PLAYER_HAND as u64);
     if !valid(hand_addr)
         || read_u64(hand_addr + hand::CURSOR as u64) != view.cursor
@@ -89,9 +103,15 @@ pub(super) unsafe fn hand(css: u64, view: &View) -> Option<(u64, u64)> {
         || read_u8(hand_addr + hand::ENABLED as u64) == 0
         || read_u8(hand_addr + hand::SHOWN as u64) == 0
     {
-        return None;
+        return (facts, None);
     }
-    Some((player, hand_addr))
+    facts.hand = true;
+    (facts, Some((player, hand_addr)))
+}
+
+pub(super) unsafe fn hand(css: u64, view: &View) -> Option<(u64, u64)> {
+    let (facts, pair) = select_facts(css, view);
+    if model::take_scope(&facts) { pair } else { None }
 }
 
 pub(super) unsafe fn coins(css: u64, view: &View) -> Option<Coins> {
