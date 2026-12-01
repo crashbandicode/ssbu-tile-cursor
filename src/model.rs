@@ -678,6 +678,33 @@ pub struct Coins {
     pub at: [Option<(f32, f32)>; css::SLOTS],
 }
 
+/// What the take and Back-hold hooks read of the fighter select before they act. `tiles` is what the select
+/// shows (87 in the Eden capture, 85 on the card the hooks first ran on); it is logged, never a condition.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct SelectFacts {
+    pub tiles: usize,
+    /// Player entries of the fighter select (2 on Training's).
+    pub seats: usize,
+    /// Per slot 0 and 1: that seat's input mode and pad id (`+0x484`, `+0x488` of its input object);
+    /// `None` for an entry that does not read as that seat's active player.
+    pub pads: [Option<(i32, i32)>; 2],
+    /// P1's hand is the one the screen hook steps, and it is active, enabled and shown.
+    pub hand: bool,
+}
+
+/// The game's own test for a player with an input (`.text+0x1a1308c`): a mode other than 0, or a pad id.
+pub fn has_input((mode, id): (i32, i32)) -> bool {
+    mode != 0 || id != -1
+}
+
+/// Training's two-seat fighter select with P1's hand up: seat 0 is played from a pad, seat 1 has none.
+pub fn take_scope(facts: &SelectFacts) -> bool {
+    facts.seats == 2
+        && facts.hand
+        && facts.pads[0].is_some_and(has_input)
+        && facts.pads[1].is_some_and(|pad| !has_input(pad))
+}
+
 /// What the game's B handler does for one player's B press with an empty hand (`.text+0x1a14664`).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Take {
@@ -934,9 +961,33 @@ pub const EV_SETTLED: u8 = 3;
 pub const EV_BLOCKED: u8 = 4;
 pub const EV_TOKEN: u8 = 5;
 pub const EV_TAKE: u8 = 6;
+pub const EV_CHORD: u8 = 7;
 
 pub fn pack_take(screen: Screen, slot: usize) -> (u64, u64) {
     (screen.code() | pack_index(Some(slot)) << 48, 0)
+}
+
+pub fn pack_chord(screen: Screen, facts: &SelectFacts, take: Take) -> (u64, u64) {
+    let mut a = screen.code()
+        | (facts.tiles.min(u16::MAX as usize) as u64) << 8
+        | (facts.seats.min(u8::MAX as usize) as u64) << 24
+        | u64::from(facts.hand) << 34;
+    let mut b = 0;
+    for (slot, pad) in facts.pads.into_iter().enumerate() {
+        if let Some((mode, id)) = pad {
+            a |= 1 << (32 + slot);
+            let mode = mode.clamp(i16::MIN as i32, i16::MAX as i32) as i16 as u16;
+            let id = id.clamp(i16::MIN as i32, i16::MAX as i32) as i16 as u16;
+            b |= u64::from(mode) << (slot * 32);
+            b |= u64::from(id) << (slot * 32 + 16);
+        }
+    }
+    let action = match take {
+        Take::Native => 0,
+        Take::Nothing => 1,
+        Take::Coin(slot) => slot.min(u16::MAX as usize - 2) as u64 + 2,
+    };
+    (a | action << 35, b)
 }
 
 const NONE16: u64 = 0xffff;
@@ -1023,6 +1074,17 @@ impl fmt::Display for Token {
     }
 }
 
+struct Pad(Option<(i16, i16)>);
+
+impl fmt::Display for Pad {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.0 {
+            Some((mode, id)) => write!(f, "{mode}:{id}"),
+            None => f.write_str("?"),
+        }
+    }
+}
+
 /// The hand stopped after a step: the tile it is on by the game's rectangles
 /// and, on the CSS, the hovered tile the game itself recorded for the slot of
 /// the carried token.
@@ -1078,6 +1140,27 @@ pub fn describe(event: &RawEvent, out: &mut impl fmt::Write) -> fmt::Result {
             write!(out, " x={x:.1} y={y:.1}")
         }
         EV_TAKE => write!(out, "take screen={screen}{}", Token(a >> 48 & 0xffff)),
+        EV_CHORD => {
+            let pad = |slot: u32| {
+                let mode = (b >> (slot * 32)) as u16 as i16;
+                let id = (b >> (slot * 32 + 16)) as u16 as i16;
+                Pad((a & (1 << (32 + slot)) != 0).then_some((mode, id)))
+            };
+            write!(
+                out,
+                "chord screen={screen} tiles={} seats={} pad0={} pad1={} hand={} take=",
+                a >> 8 & 0xffff,
+                a >> 24 & 0xff,
+                pad(0),
+                pad(1),
+                a >> 34 & 1
+            )?;
+            match a >> 35 & 0xffff {
+                0 => out.write_str("native"),
+                1 => out.write_str("none"),
+                action => write!(out, "p{}", action - 1),
+            }
+        }
         EV_BLOCKED => {
             let counts = unpack_blocked(a);
             let directions = counts.iter().filter(|&&count| count != 0).count();
@@ -1176,6 +1259,15 @@ mod tests {
             "not LDR/STR imm: {word:#x}"
         );
         (((word >> 10) & 0xfff) << (word >> 30)) as usize
+    }
+
+    #[test]
+    fn the_seat_input_test_is_the_games_own() {
+        assert_eq!(load_store_offset(word(&CSS_CARRIED, 5)), 0x484);
+        assert_eq!(load_store_offset(word(&CSS_CARRIED, 7)), 0x488);
+        assert_eq!(word(&CSS_CARRIED, 6), 0x3500_008a);
+        assert_eq!(word(&CSS_CARRIED, 8), 0x3100_053f);
+        assert!(has_input((0, 0)) && has_input((1, -1)) && !has_input((0, -1)));
     }
 
     #[test]

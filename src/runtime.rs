@@ -11,9 +11,9 @@
 //! stack, and the counting allocator below reports the plugin's heap
 //! allocations (expected 0) in the log.
 use crate::model::{
-    self, cursor, describe, hand, input, neighbour, pack_blocked, pack_screen, pack_settled,
+    self, cursor, describe, hand, input, neighbour, pack_blocked, pack_chord, pack_screen, pack_settled,
     pack_step, pack_take, pack_token, tile_at, ChordB, Coins, Line, PadInput, RawEvent, Rect, Screen, Site, Take, TakePress, Tiles,
-    BUTTON_L3, EV_BLOCKED, EV_SCREEN, EV_SETTLED, EV_STEP, EV_TAKE, EV_TOKEN, PAD_RING, TICKS_PER_SECOND,
+    BUTTON_L3, EV_BLOCKED, EV_CHORD, EV_SCREEN, EV_SETTLED, EV_STEP, EV_TAKE, EV_TOKEN, PAD_RING, TICKS_PER_SECOND,
 };
 use core::cell::UnsafeCell;
 use core::fmt::Write as _;
@@ -103,6 +103,7 @@ struct GameState {
     input: PadInput,
     take: TakePress,
     chord: ChordB,
+    chord_log: bool,
     screen: Option<(Screen, u64)>,
     /// The cursor whose step is waiting to settle, settled frames seen, and
     /// the token slot the hand carried for that step (CSS).
@@ -117,6 +118,7 @@ static STATE: Shared = Shared(UnsafeCell::new(GameState {
     input: PadInput::new(),
     take: TakePress::new(),
     chord: ChordB::new(),
+    chord_log: false,
     screen: None,
     settle_cursor: 0,
     settle_frames: 0,
@@ -437,6 +439,7 @@ unsafe fn on_screen(screen: Screen, object: u64, view: &View, coins: Option<&Coi
         let buttons = ring.as_ref().map_or_else(|| fallback.unwrap_or(0), |(_, samples, _)| samples[0].1);
         if state.take.update(buttons) {
             TAKE_ACK.fetch_add(1, Ordering::Relaxed);
+            state.chord_log = true;
         }
     }
     let mut frame = state.input.frame(
@@ -606,12 +609,19 @@ unsafe fn tile_cursor_take(ctx: &mut InlineCtx) {
 #[skyline::hook(offset = model::CSS_BACK_HELD_OFFSET, inline)]
 unsafe fn tile_cursor_chord(ctx: &mut InlineCtx) {
     let state = &mut *STATE.0.get();
+    let log = core::mem::take(&mut state.chord_log);
     let buttons = p1_buttons();
-    if buttons & BUTTON_L3 == 0 && !state.chord.hidden() {
+    if !log && buttons & BUTTON_L3 == 0 && !state.chord.hidden() {
         return;
     }
     let css = ctx.registers[28].x();
-    let scope = valid(css) && css_view(css).is_some_and(|view| observed::chord_scope(css, &view));
+    let view = valid(css).then(|| css_view(css)).flatten();
+    let facts = view.as_ref().map_or_else(model::SelectFacts::default, |view| observed::select_facts(css, view));
+    let scope = model::take_scope(&facts);
+    if log {
+        let coins = view.as_ref().and_then(|view| observed::take_coins(css, view));
+        push_event(EV_CHORD, pack_chord(Screen::Css, &facts, model::take(true, 0, coins.as_ref())));
+    }
     let held = ctx.registers[20].w();
     if state.chord.update(scope, buttons, held & 1 != 0) {
         ctx.registers[20].set_x(u64::from(held & !1));

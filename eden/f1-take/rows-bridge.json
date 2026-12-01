@@ -1,0 +1,237 @@
+{
+  "about": "F1 (tile-fix-g4, 2026-11-23): the fixed Tile Cursor with the full card lineup AND the bridge, read through the bridge. Boot row and r01 are the pinned runner's example rows (tools/eden-test/example/rows.json at 216a6b2); tk00-tk06 are its example/rows-tile-take.json (fusion-g4, reviewed), with the example's start gate added. Trace run: the GDB stub is off, as routes:bridge_on requires.",
+  "start": "frontend",
+  "early_stop": false,
+  "game_id": "01006A800016E000",
+  "recover": [
+    {
+      "run": "routes:tr_idle"
+    }
+  ],
+  "gates": {
+    "loaded": {
+      "library": "loaded"
+    }
+  },
+  "setup": [
+    {
+      "state": "main menu, full card lineup plus the bridge, bridge on",
+      "via": "hook",
+      "ref": "routes:configure_boot, routes:load_game, routes:bridge_on, routes:to_main"
+    },
+    {
+      "state": "Training, P1 Mario on Final Destination",
+      "via": "hook",
+      "ref": "routes:reach_training"
+    },
+    {
+      "state": "Training's fighter select, both coins placed",
+      "via": "hook",
+      "ref": "routes:quit_training"
+    }
+  ],
+  "rows": [
+    {
+      "id": "r00",
+      "start": "frontend",
+      "end": "main",
+      "role": "setup",
+      "on_failure": "stop",
+      "steps": [
+        {
+          "run": "routes:_setting",
+          "args": {
+            "key": "core.use_gdbstub",
+            "value": false
+          }
+        },
+        {
+          "run": "routes:host_network"
+        },
+        {
+          "run": "routes:configure_boot"
+        },
+        {
+          "run": "routes:load_game"
+        },
+        {
+          "run": "routes:bridge_on"
+        },
+        {
+          "run": "routes:to_main"
+        }
+      ]
+    },
+    {
+      "id": "r01",
+      "start": "main",
+      "end": "training",
+      "role": "setup",
+      "on_failure": "stop",
+      "steps": [
+        {
+          "run": "routes:reach_training",
+          "args": {
+            "p1": "Mario",
+            "stage": "Final Destination"
+          }
+        }
+      ]
+    },
+    {
+      "id": "tk00",
+      "start": "training",
+      "end": "css.training",
+      "role": "setup",
+      "on_failure": "continue",
+      "start_gate": "loaded",
+      "steps": [
+        {
+          "run": "routes:quit_training"
+        }
+      ]
+    },
+    {
+      "id": "tk01",
+      "start": "css.training",
+      "end": "css.training",
+      "role": "test",
+      "on_failure": "continue",
+      "start_gate": "loaded",
+      "steps": [
+        {
+          "run": "routes:take_cpu"
+        }
+      ]
+    },
+    {
+      "id": "tk02",
+      "start": "css.training",
+      "end": "css.training",
+      "role": "test",
+      "on_failure": "continue",
+      "start_gate": "loaded",
+      "steps": [
+        {
+          "run": "routes:take_noop",
+          "args": {
+            "holding": "cpu"
+          }
+        }
+      ]
+    },
+    {
+      "id": "tk03",
+      "start": "css.training",
+      "end": "css.training",
+      "role": "test",
+      "on_failure": "continue",
+      "start_gate": "loaded",
+      "steps": [
+        {
+          "run": "routes:place_cpu",
+          "args": {
+            "fighter": "Fox",
+            "must_move": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "x01",
+      "start": "css.training",
+      "end": "css.training",
+      "role": "setup",
+      "start_gate": "loaded",
+      "on_failure": "stop",
+      "steps": [
+        {
+          "run": "f1.py:hold_own_coin",
+          "reason": "tk04's take-back pressed B while the empty hand still pointed at the CPU's coin tk03 had just placed, so the game picked that coin up; this puts P1's own coin in the hand first"
+        }
+      ]
+    },
+    {
+      "id": "tk04",
+      "start": "css.training",
+      "end": "css.training",
+      "role": "test",
+      "on_failure": "continue",
+      "start_gate": "loaded",
+      "steps": [
+        {
+          "run": "routes:take_noop",
+          "args": {
+            "holding": "p1"
+          }
+        }
+      ]
+    },
+    {
+      "id": "tk04b",
+      "start": "css.training",
+      "end": "css.training",
+      "role": "test",
+      "on_failure": "continue",
+      "start_gate": "loaded",
+      "steps": [
+        {
+          "run": "routes:take_noop",
+          "args": {
+            "holding": "p1",
+            "hold": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "tk05",
+      "start": "css.training",
+      "end": "training",
+      "role": "setup",
+      "on_failure": "continue",
+      "start_gate": "loaded",
+      "steps": [
+        {
+          "run": "routes:pick_fighters",
+          "args": {
+            "p1": "Mario",
+            "take_back": true
+          }
+        },
+        {
+          "run": "routes:place_cpu",
+          "args": {
+            "fighter": "Fox"
+          }
+        },
+        {
+          "run": "routes:enter_training",
+          "args": {
+            "fighters": {
+              "p1": "Mario",
+              "cpu": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "tk06",
+      "start": "training",
+      "end": "training",
+      "role": "test",
+      "on_failure": "continue",
+      "start_gate": "loaded",
+      "steps": [
+        {
+          "run": "routes:expect_fighters",
+          "args": {
+            "p1": "Mario",
+            "cpu": "Fox"
+          }
+        }
+      ]
+    }
+  ]
+}
