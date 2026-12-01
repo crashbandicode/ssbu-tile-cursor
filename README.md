@@ -25,8 +25,8 @@ empty hand. L3 + Left carries it to Mii Gunner, L3 + Right back to Random and
 L3 + Up to Terry, then A drops it.*
 
 All three clips: Eden, 2026-11-28, run `filmx1-b1-yoga-2`, at 60 frames per
-second, with build 0.2.1 (`0b34f454…`), which is newer than the release
-below, and the test card's other plugins loaded. The game shows no input on
+second, with build 0.2.1 (`0b34f454…`) and the test card's other plugins
+loaded. The game shows no input on
 these screens. The steps above are the ones in the plugin's own log for each
 take.
 
@@ -67,6 +67,48 @@ take.
 
 ## Install
 
+[v0.2.2](https://git.syntaxbyexample.com/intpa/ssbu-tile-cursor/releases/tag/v0.2.2) (2026-12-01) lets L3 + B take the CPU's coin on Training's fighter select whatever the number of fighter tiles.
+
+### What you need
+
+| Thing | Upstream | Our fork | What the fork changes |
+|---|---|---|---|
+| Switch firmware | 23.5.0 | — | — |
+| Super Smash Bros. Ultimate | 13.0.5 | — | — |
+| Atmosphère | [1.12.2](https://github.com/Atmosphere-NX/Atmosphere/releases/latest) | [intpa/atmosphere-ro-cleanup-p1](https://git.syntaxbyexample.com/intpa/atmosphere-ro-cleanup-p1) | Frees resources after a module fails to load. |
+| Skyline | [latest](https://github.com/skyline-dev/skyline/releases/latest) | [intpa/skyline](https://git.syntaxbyexample.com/intpa/skyline) | Protects the log queue when threads write together. |
+
+### What to copy
+
+1. Fully close Smash.
+2. Download [libssbu_tile_cursor.nro](https://git.syntaxbyexample.com/intpa/ssbu-tile-cursor/releases/download/v0.2.2/libssbu_tile_cursor.nro) and copy it to `sd:/atmosphere/contents/01006A800016E000/romfs/skyline/plugins/libssbu_tile_cursor.nro`.
+3. Keep `manifest.json` and `SHA256SUMS.txt` on your computer. Relaunch Smash.
+
+**Update** — Close Smash and replace the existing `libssbu_tile_cursor.nro` at the same path. Keep other plugins.
+
+**Uninstall** — Close Smash, remove `libssbu_tile_cursor.nro` from that path and relaunch.
+
+### What changed
+
+| Change | Details |
+|---|---|
+| On Training's two-seat fighter select, L3 + B takes the CPU's coin into P1's empty hand with any number of fighter tiles. The all-tiles build before this one only did so with the 87-tile reference roster. | [Behaviour](#behaviour) |
+| L3 + B never leaves the fighter select, however long it is held. B without L3 is the game's. | [Behaviour](#behaviour) |
+| An optional bridge can read the cursor's state, including the hovered stage's kind on every stage select panel. | [Optional bridge state](#optional-bridge-state) |
+
+### Tested on
+
+| Feature | Hardware | Eden |
+|---|---|---|
+| L3 + B takes the CPU's coin | No recorded test on this build | No run on this build. The same take code passed on 0.2.1 with 87 and 78 fighter tiles ([Eden results](docs/EDEN-RESULTS.md), 2026-11-23) |
+
+### Known limits
+
+On character select, P1 must hold a token to step. The take works only on Training's two-seat fighter select; on the eight-seat Smash fighter select, B is the game's. The cursor stops at grid edges.
+
+<details>
+<summary>Earlier release · v0.1.0+frame-repeat.1</summary>
+
 [v0.1.0+frame-repeat.1](https://git.syntaxbyexample.com/intpa/ssbu-tile-cursor/releases/tag/v0.1.0+frame-repeat.1) (2026-11-18) lets P1 hold L3 + D-pad to repeat tile steps every 15 screen updates.
 
 ### What you need
@@ -103,6 +145,8 @@ take.
 ### Known limits
 
 On character select, P1 must hold a token. Press B to take P1’s token back. The cursor stops at grid edges. [Details](https://git.syntaxbyexample.com/intpa/ssbu-tile-cursor/src/tag/v0.1.0+frame-repeat.1/README.md)
+
+</details>
 
 <details>
 <summary>Earlier release · v0.1.0</summary>
