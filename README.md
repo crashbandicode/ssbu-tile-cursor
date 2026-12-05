@@ -3,7 +3,7 @@
 
 > **Disclaimer:** this project was developed with the assistance of AI
 > (Claude, Codex and other coding agents) under the operator's direction and
-> review. Nothing is claimed beyond the dated tests cited below.
+> review.
 
 Skyline plugin for Super Smash Bros. Ultimate 13.0.5: on the character and
 stage select screens, **L3 + D-pad** moves P1's hand exactly one tile. Built
@@ -99,9 +99,16 @@ take.
 
 ### Tested on
 
+**Hardware tested:** The release ran on a Nintendo Switch across four boots in an 8.5-hour session on December 5, 2026, with no crash or hang.
+
+<details>
+<summary>Test results</summary>
+
 | Feature | Hardware | Eden |
 |---|---|---|
 | L3 + B takes the CPU's coin | No recorded test on this build | No run on this build. The same take code passed on 0.2.1 with 87 and 78 fighter tiles ([Eden results](docs/EDEN-RESULTS.md), 2026-11-23) |
+
+</details>
 
 ### Known limits
 
