@@ -19,6 +19,21 @@ fn chooses_owner_once_at_install_after_weak_registration() {
 }
 
 #[test]
+fn missing_local_view_revokes_the_installed_query_and_pending_settlement() {
+    // The Switch hook is compiled only for the target. Verify the same ownership
+    // boundary as the installer test, including the query's actual rejection.
+    let observed = include_str!("observed.rs");
+    let missing = observed.split_once("let Some(view) = view else {").unwrap().1.split_once("};").unwrap().0;
+    assert!(missing.contains("pad_gap();"));
+    let runtime = include_str!("runtime.rs");
+    let gap = runtime.split_once("unsafe fn pad_gap() {").unwrap().1.split_once('}').unwrap().0;
+    assert!(gap.contains("LIVE_CURSOR.store(0,"));
+    assert!(gap.contains("state.settle_cursor = 0;"));
+    let query = runtime.split_once("unsafe fn tile_cursor_query(").unwrap().1.split_once("return;").unwrap().0;
+    assert!(query.contains("cursor == 0") && query.contains("cursor != LIVE_CURSOR.load("));
+}
+
+#[test]
 fn accepted_repeat_contract_crosses_discovery_expiry() {
     for _screen in ["css", "sss"] {
         let mut repeat = Repeater::new();

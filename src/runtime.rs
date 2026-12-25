@@ -408,7 +408,11 @@ fn p1_ring() -> Option<((u32, u32), [(i64, u64); PAD_RING], usize)> {
 }
 
 pub(super) unsafe fn pad_gap() {
-    (*STATE.0.get()).input.gap();
+    // Revoke the old hand immediately if the roster loses its local owner.
+    LIVE_CURSOR.store(0, Ordering::Relaxed);
+    let state = &mut *STATE.0.get();
+    state.settle_cursor = 0;
+    state.input.gap();
 }
 
 unsafe fn on_screen(screen: Screen, object: u64, view: &View, coins: Option<&Coins>) {
