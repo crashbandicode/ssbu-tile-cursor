@@ -17,8 +17,8 @@ fn a_sample_stamped_after_the_clock_reading_stays_active() {
         observation: 1,
         at: Some(67),
         hover: Some(67),
-        p1_carried: Some(0),
-        p1_token: P1Token::Held,
+        hand_carried: Some(0),
+        own_token: P1Token::Held,
         resting: true,
         fighter: Some(Fighter(67)),
         ..Sample::default()
@@ -115,7 +115,7 @@ fn a_restored_echo_fighter_reads_placed() {
         placed: Some(67),
         rect_matches: true,
         placed_fighter: fighter,
-    }.token();
+    }.token(0);
     assert_eq!(token, P1Token::Placed);
     let sample = Sample {
         screen: Some(Screen::Css),
@@ -126,9 +126,9 @@ fn a_restored_echo_fighter_reads_placed() {
         resting: true,
         at: None,
         hover: None,
-        p1_carried: None,
-        p1_token: token,
-        p1_placed: Some((67, fighter.unwrap())),
+        hand_carried: None,
+        own_token: token,
+        own_placed: Some((67, fighter.unwrap())),
         ..Sample::default()
     };
     let actual = block(&mut Publisher::default(), 1, Some(sample), true);
@@ -278,8 +278,8 @@ fn publisher_reports_qualified_focus_for_any_settled_fighter() {
                 observation: 1,
                 at: Some(index as u16),
                 hover: Some(index as u16),
-                p1_carried: Some(0),
-                p1_token: P1Token::Held,
+                hand_carried: Some(0),
+                own_token: P1Token::Held,
                 resting: true,
                 fighter: Some(Fighter(index as u16)),
                 ..Sample::default()
@@ -315,9 +315,9 @@ fn publisher_reports_qualified_focus_for_any_settled_fighter() {
             observation: 1,
             at: Some(82),
             hover: Some(82),
-            p1_carried: None,
-            p1_token: P1Token::Placed,
-            p1_placed: Some((82, Fighter(82))),
+            hand_carried: None,
+            own_token: P1Token::Placed,
+            own_placed: Some((82, Fighter(82))),
             resting: true,
             ..Sample::default()
         }),
@@ -358,8 +358,8 @@ fn every_stock_tile_fits_the_published_block() {
             observation: 1,
             at: Some(index as u16),
             hover: Some(index as u16),
-            p1_carried: Some(0),
-            p1_token: P1Token::Held,
+            hand_carried: Some(0),
+            own_token: P1Token::Held,
             resting: true,
             fighter: Some(Fighter(index as u16)),
             ..Sample::default()
@@ -378,9 +378,9 @@ fn every_stock_tile_fits_the_published_block() {
         );
 
         let placed = Sample {
-            p1_carried: None,
-            p1_token: P1Token::Placed,
-            p1_placed: Some((index as u16, Fighter(index as u16))),
+            hand_carried: None,
+            own_token: P1Token::Placed,
+            own_placed: Some((index as u16, Fighter(index as u16))),
             fighter: None,
             ..hover
         };
@@ -533,7 +533,7 @@ fn native_p1_carrying_any_slot_never_certifies_local_seat_or_placement() {
             resting: true,
             at: Some(1),
             hover: Some(0),
-            p1_carried: carried,
+            hand_carried: carried,
             ..Sample::default()
         };
         let s = block(&mut Publisher::default(), 1, Some(sample), true);
@@ -605,26 +605,26 @@ fn native_p1_medal_requires_own_slot_and_matching_committed_placement() {
         rect_matches: false,
         placed_fighter: None,
     };
-    assert_eq!(p.token(), P1Token::Held);
+    assert_eq!(p.token(0), P1Token::Held);
     p.carried = 1;
-    assert_eq!(p.token(), P1Token::Unknown);
+    assert_eq!(p.token(0), P1Token::Unknown);
     p.carried = -1;
     p.holding = 0;
-    assert_eq!(p.token(), P1Token::Unknown);
+    assert_eq!(p.token(0), P1Token::Unknown);
     p.grabbed = 0;
     p.panel_flags = [0, 1];
     p.placed = Some(78);
     p.rect_matches = true;
     p.placed_fighter = Some(Fighter(78));
-    assert_eq!(p.token(), P1Token::Placed);
+    assert_eq!(p.token(0), P1Token::Placed);
     p.panel_flags = [1, 1];
-    assert_eq!(p.token(), P1Token::Unknown);
+    assert_eq!(p.token(0), P1Token::Unknown);
     p.panel_flags = [0, 1];
     p.rect_matches = false;
-    assert_eq!(p.token(), P1Token::Unknown);
+    assert_eq!(p.token(0), P1Token::Unknown);
     p.rect_matches = true;
     p.visible = 0;
-    assert_eq!(p.token(), P1Token::Unknown);
+    assert_eq!(p.token(0), P1Token::Unknown);
 }
 
 #[test]
@@ -637,8 +637,8 @@ fn qualified_native_p1_identity_is_separate_from_local_and_expires() {
         resting: true,
         at: Some(78),
         hover: Some(78),
-        p1_carried: Some(0),
-        p1_token: P1Token::Held,
+        hand_carried: Some(0),
+        own_token: P1Token::Held,
         fighter: Some(Fighter(78)),
         ..Sample::default()
     };
@@ -648,11 +648,11 @@ fn qualified_native_p1_identity_is_separate_from_local_and_expires() {
     assert!(held.contains("\np1.placed.kind=unknown\n"));
     s.tick += 1;
     s.observation += 1;
-    s.p1_carried = None;
+    s.hand_carried = None;
     s.fighter = None;
     s.hover = None;
-    s.p1_token = P1Token::Placed;
-    s.p1_placed = Some((78, Fighter(78)));
+    s.own_token = P1Token::Placed;
+    s.own_placed = Some((78, Fighter(78)));
     let placed = block(&mut p, 2, Some(s), true);
     assert!(placed.contains("\np1.token=placed\np1.placed.at=78\np1.placed.kind=88\np1.placed.name=\"Steve\"\np1.placed.form=default\n"));
     assert!(placed.contains("\nkind=unknown\n"));
@@ -698,7 +698,9 @@ fn direct_local_pad_requires_an_exact_distinct_slot_in_the_observed_rosters() {
     offline[0].config = 2;
     assert_eq!(local_seat(&offline), None);
     assert_eq!(local_seat(&roster(2, 1)), None);
-    assert_eq!(local_seat(&roster(8, 0)), None);
+    for slot in 0..8 {
+        assert_eq!(local_seat(&roster(8, slot)), Some(slot as u8));
+    }
     assert_eq!(local_seat(&roster(3, 1)), None);
     let mut duplicate = roster(8, 1);
     duplicate[1].slot = 0;
@@ -719,8 +721,8 @@ fn guest_seat_identity_does_not_publish_native_p1_geometry_as_a_local_hover() {
         tick: 1,
         observation: 1,
         resting: true,
-        p1_carried: Some(0),
-        p1_token: P1Token::Held,
+        hand_carried: Some(0),
+        own_token: P1Token::Held,
         ..Sample::default()
     };
     s.step.emitted(word(Dir::Up, None, Some(78)));
@@ -749,8 +751,8 @@ fn offline_local_identity_requires_positive_owned_medal_and_direct_seat_zero() {
         local_seat: Some(0),
         tick: 1,
         observation: 1,
-        p1_carried: Some(0),
-        p1_token: P1Token::Held,
+        hand_carried: Some(0),
+        own_token: P1Token::Held,
         ..Sample::default()
     };
     let held = block(&mut p, 1, Some(s), true);
@@ -765,9 +767,9 @@ fn offline_local_identity_requires_positive_owned_medal_and_direct_seat_zero() {
     }
     s.tick = 2;
     s.observation = 2;
-    s.p1_carried = None;
-    s.p1_token = P1Token::Placed;
-    s.p1_placed = Some((78, Fighter(78)));
+    s.hand_carried = None;
+    s.own_token = P1Token::Placed;
+    s.own_placed = Some((78, Fighter(78)));
     let placed = block(&mut p, 2, Some(s), true);
     for row in [
         "carried=none",
@@ -809,6 +811,54 @@ fn captured_vectors_reproduce_offline_entry_and_normal_stage_neighbors() {
     );
     let second = neighbour(tiles.as_slice(), step.target, Dir::Right, &rect(sss));
     assert_eq!(second.to, Some(2));
+}
+
+#[test]
+fn card_css_certifies_ordered_native_panels_and_derives_the_joined_hand_entry() {
+    use crate::css_table::CSS_GEOMETRY;
+    use crate::layout::{css_entry_destination, Layout};
+    use crate::model::Rect;
+    // The physical card's six rows of 13 plus seven show these two labels absent.
+    // All keys, alternates and rects come from the game-generated 13.0.5 catalogue.
+    let rows: Vec<_> = CSS_TILES.iter().enumerate()
+        .filter(|(_, tile)| !matches!(tile.name, "Piranha Plant" | "Mii Swordfighter")).collect();
+    let rects: Vec<_> = (0..rows.len()).map(|i| {
+        let [xmin, xmax, ymin, ymax] = CSS_GEOMETRY[i + usize::from(i >= 78)].1;
+        Rect { xmin, xmax, ymin, ymax }
+    }).collect();
+    let bounds = Rect { xmin: -935., xmax: 929., ymin: -490., ymax: 520. };
+    let pair = |a: f32, b: f32| u64::from(a.to_bits()) | (u64::from(b.to_bits()) << 32);
+    let identify = |changed: bool| Layout::identify(Screen::Css, rows.len(),
+        [pair(bounds.xmin, bounds.xmax), pair(bounds.ymin, bounds.ymax)], |i| {
+            let (record, tile) = rows[i];
+            let r = rects[i];
+            ([tile.word ^ u64::from(changed && i == 71), CSS_GEOMETRY[record].0],
+             [pair(r.xmin, r.xmax), pair(r.ymin, r.ymax)])
+        });
+    let layout = identify(false).unwrap();
+    assert_eq!(layout.name(), "css.a12543e1a0fd0df7");
+    assert_eq!(identify(true), None);
+    for (i, (record, _)) in rows.iter().enumerate() {
+        assert_eq!(layout.css_index(i as u16), Some(*record as u16));
+    }
+    let destination = |point, hover, joined| css_entry_destination(layout, joined, point, hover, rects.as_slice(), &bounds);
+    // Synthetic hand positions exercise both ends of the actual seven-panel row.
+    assert_eq!(destination((-432., -236.), Some(-1), true), Some(78));
+    assert_eq!(destination((432., -236.), Some(-1), true), Some(84));
+    assert_eq!(destination((432., -236.), Some(0), true), None);
+    assert_eq!(destination((432., -236.), Some(-1), false), None);
+    assert_eq!(destination((932., -236.), Some(-1), true), None);
+    assert_eq!(destination((432., -77.), Some(-1), true), None);
+    let s = Sample { screen: Some(Screen::Css), grid: Some(layout), hand_seat: 1, local_seat: Some(1),
+        tick: 1, hand_carried: Some(1), own_token: P1Token::Held, resting: true, hand_steppable: true,
+        entry_to: Some(79), ..Sample::default() };
+    let wire = |s| block(&mut Publisher::default(), 1, Some(s), true);
+    assert_lines(&wire(s), &["focus=css.grid.entry", "entry.to=79", "seat=1"]);
+    let s = Sample { entry_to: None, at: Some(79), hover: Some(79), target: Some(79),
+        fighter: Some(Fighter(80)), ..s };
+    assert_lines(&wire(s), &["entry.to=unknown", "focus=css.grid.eflame_first",
+        "kind=unknown", "name=\"Pyra/Mythra\"", "target.kind=unknown", "target.name=\"Pyra/Mythra\""]);
+    assert_lines(&wire(Sample { local_seat: Some(0), ..s }), &["focus=unknown", "entry.to=unknown"]);
 }
 
 #[test]
@@ -883,9 +933,9 @@ fn qualified_css_control_has_fresh_entry_held_and_placed_focus() {
         local_seat: Some(0),
         tick: 1,
         observation: 1,
-        p1_carried: Some(0),
-        p1_token: P1Token::Held,
-        css_entry: true,
+        hand_carried: Some(0),
+        own_token: P1Token::Held,
+        entry_to: Some(78),
         resting: true,
         ..Sample::default()
     };
@@ -905,18 +955,18 @@ fn qualified_css_control_has_fresh_entry_held_and_placed_focus() {
     s.resting = false;
     assert!(wire(s).contains("\nfocus=unknown\n"));
     s.resting = true;
-    s.css_entry = false;
+    s.entry_to = None;
     s.at = Some(78);
     s.hover = Some(78);
     s.fighter = Some(Fighter(78));
     assert!(wire(s).contains("\nfocus=css.grid.pickel\n"));
     s.at = Some(77);
     assert!(wire(s).contains("\nfocus=unknown\n"));
-    s.p1_carried = None;
-    s.p1_token = P1Token::Placed;
+    s.hand_carried = None;
+    s.own_token = P1Token::Placed;
     s.hover = None;
     s.fighter = None;
-    s.p1_placed = Some((78, Fighter(78)));
+    s.own_placed = Some((78, Fighter(78)));
     assert!(wire(s).contains("\nfocus=css.medal.pickel\n"));
     s.local_seat = Some(1);
     assert!(wire(s).contains("\nfocus=unknown\n"));
@@ -939,8 +989,8 @@ fn takeback_starts_an_idle_action_scope_on_the_same_grid() {
         generation: 7,
         observation: 9,
         tick: 5,
-        p1_token: P1Token::Held,
-        p1_carried: Some(0),
+        own_token: P1Token::Held,
+        hand_carried: Some(0),
         resting: true,
         fighter: Some(Fighter(78)),
         at: Some(78),
@@ -948,7 +998,7 @@ fn takeback_starts_an_idle_action_scope_on_the_same_grid() {
         ..Sample::default()
     };
     s.step.emitted(word(Dir::Up, None, Some(78)));
-    s.step.settled(s.at, s.hover, s.p1_carried);
+    s.step.settled(s.at, s.hover, s.hand_carried);
     s.step.new_owner();
     let b = block(&mut Publisher::default(), 5, Some(s), true);
     for row in [
@@ -973,8 +1023,8 @@ fn only_the_direct_qualified_entry_step_keeps_tile_focus_while_easing() {
         generation: 7,
         observation: 2,
         tick: 5,
-        p1_token: P1Token::Held,
-        p1_carried: Some(0),
+        own_token: P1Token::Held,
+        hand_carried: Some(0),
         hand_steppable: true,
         ..Sample::default()
     };
@@ -1018,7 +1068,7 @@ fn stage_wire_preserves_idle_and_ties_a_settled_pick_to_its_own_step() {
         stage: Some(Stage::Training),
         stage_kind: core::num::NonZeroU64::new(0x6900_6d11_6b90_4091),
         local_seat: Some(0),
-        p1_token: P1Token::None,
+        own_token: P1Token::None,
         resting: true,
         ..Sample::default()
     };
@@ -1095,7 +1145,7 @@ fn stage_wire_preserves_idle_and_ties_a_settled_pick_to_its_own_step() {
         stage: None,
         local_seat: None,
         hover: None,
-        p1_token: P1Token::Unknown,
+        own_token: P1Token::Unknown,
         ..moving
     });
     for s in [
@@ -1114,7 +1164,7 @@ fn a_settled_unnamed_stage_publishes_its_kind_without_a_name() {
     let sample = Sample {
         screen: Some(Screen::Sss), grid: Some(Layout::Sss), local_seat: Some(0),
         observation: 1, tick: 1, at: Some(41), target: Some(41), hover: Some(41),
-        resting: true, p1_token: P1Token::Held, p1_carried: Some(0),
+        resting: true, own_token: P1Token::Held, hand_carried: Some(0),
         stage_kind: core::num::NonZeroU64::new(0x6900_2b16_c133_cba8),
         step: Step {
             ack: 1, applied: 1, dir: Some(Dir::Right), from: Some(40), to: Some(41),
@@ -1129,7 +1179,7 @@ fn a_settled_unnamed_stage_publishes_its_kind_without_a_name() {
         "seat=0", "local.token=held", "p1.token=held", "settled.ack=1",
         "target.kind=unknown", "target.name=unknown",
     ]);
-    assert_eq!(actual.lines().count(), 59);
+    assert_eq!(actual.lines().count(), 60);
     assert_eq!(actual.lines().nth(58), Some("stage.kind=0x69002b16c133cba8"));
 }
 
@@ -1140,7 +1190,7 @@ fn a_named_stage_keeps_its_58_lines_and_adds_its_kind() {
         observation: 1, tick: 1, at: Some(1), target: Some(1), hover: Some(1),
         resting: true, stage: Some(crate::stage::Stage::Battlefield),
         stage_kind: core::num::NonZeroU64::new(0x6900_0415_4b5c_4392),
-        p1_token: P1Token::None, ..Sample::default()
+        own_token: P1Token::None, ..Sample::default()
     };
     let actual = block(&mut Publisher::default(), 1, Some(sample), true);
     let expected = "\
@@ -1203,7 +1253,7 @@ token.settled=0
 take.ack=0
 take.applied=0";
     assert_eq!(actual.lines().take(58).collect::<Vec<_>>().join("\n"), expected);
-    assert_eq!(actual.lines().count(), 59);
+    assert_eq!(actual.lines().count(), 60);
     assert_eq!(actual.lines().nth(58), Some("stage.kind=0x690004154b5c4392"));
 }
 
@@ -1224,7 +1274,7 @@ fn stage_kind_is_unknown_off_the_settled_stage_select() {
         (MAX_AGE + 2, stage),
     ] {
         let actual = block(&mut Publisher::default(), now, Some(sample), true);
-        assert_eq!(actual.lines().count(), 59);
+        assert_eq!(actual.lines().count(), 60);
         assert_eq!(actual.lines().nth(58), Some("stage.kind=unknown"));
         assert!(actual.len() < 2048);
     }
@@ -1239,8 +1289,8 @@ fn css_mid_move_has_a_reliable_phase() {
         tick: 1,
         observation: 1,
         hand_steppable: true,
-        p1_token: P1Token::Held,
-        p1_carried: Some(0),
+        own_token: P1Token::Held,
+        hand_carried: Some(0),
         at: Some(67),
         hover: None,
         resting: false,
@@ -1275,8 +1325,8 @@ fn css_reliability_sample(ack: u64) -> Sample {
         observation: 3316,
         generation: 21,
         hand_steppable: true,
-        p1_token: P1Token::Held,
-        p1_carried: Some(0),
+        own_token: P1Token::Held,
+        hand_carried: Some(0),
         at: Some(67),
         target: Some(67),
         step: Step {
@@ -1384,8 +1434,8 @@ fn ordinary_random_targets_survive_move_and_unqualified_arrival() {
             stage_moving: true,
             at: Some(0),
             target: Some(panel),
-            p1_token: P1Token::Held,
-            p1_carried: Some(0),
+            own_token: P1Token::Held,
+            hand_carried: Some(0),
             ..Sample::default()
         };
         let wire = |s| block(&mut Publisher::default(), 1, Some(s), true);
@@ -1444,14 +1494,14 @@ fn training_stage_target_and_out_of_table_target_are_bounded() {
 fn cpu_coin_and_css_entry_do_not_require_fighter_identity() {
     let wire = |s| block(&mut Publisher::default(), 1, Some(s), true);
     let cpu = Sample {
-        resting: true, at: Some(67), hover: Some(67), p1_carried: Some(1),
-        p1_token: P1Token::Placed, fighter: None, ..css_reliability_sample(11)
+        resting: true, at: Some(67), hover: Some(67), hand_carried: Some(1),
+        own_token: P1Token::Placed, fighter: None, ..css_reliability_sample(11)
     };
     assert_lines(&wire(cpu), &[
         "phase=settled", "target.at=67", "target.kind=68", "target.name=\"Richter\"",
     ]);
     let entry = Sample {
-        resting: true, css_entry: true, at: None, hover: None, target: None,
+        resting: true, entry_to: Some(78), at: None, hover: None, target: None,
         step: Step::default(), ..css_reliability_sample(11)
     };
     assert_lines(&wire(entry), &[
@@ -1499,8 +1549,8 @@ fn all_css_stock_targets_fit_worst_case_legacy_content() {
                 screen: Some(Screen::Css), grid: Some(Layout::Css), local_seat: Some(0),
                 tick: 1, observation: u64::MAX, generation: u64::MAX,
                 resting: true, at: Some(longest), hover: Some(longest), target: Some(target),
-                fighter: Some(Fighter(longest)), p1_token: token, p1_carried: carried,
-                p1_placed: Some((longest, Fighter(longest))),
+                fighter: Some(Fighter(longest)), own_token: token, hand_carried: carried,
+                own_placed: Some((longest, Fighter(longest))),
                 step: Step {
                     ack: u64::MAX, blocked: u64::MAX, applied: u64::MAX, last_written: u64::MAX,
                     dir: Some(Dir::Right), from: Some(u16::MAX), to: Some(longest),
@@ -1524,7 +1574,7 @@ fn blocked_counter_is_appended_and_survives_owner_changes() {
     let a = block(&mut Publisher::default(), 1, Some(original), true);
     let b = block(&mut Publisher::default(), 1, Some(changed), true);
     assert_eq!(a.lines().take(42).collect::<Vec<_>>(), b.lines().take(42).collect::<Vec<_>>());
-    assert_eq!(b.lines().count(), 59);
+    assert_eq!(b.lines().count(), 60);
     assert_eq!(b.lines().nth(42), Some("blocked=2"));
     changed.step.new_owner();
     assert_eq!(changed.step.blocked, 2);
@@ -1615,5 +1665,30 @@ fn an_up_at_the_top_row_edge_always_logs_to_none() {
         let prefix = format!("{key}=");
         assert_eq!(before.lines().find(|line| line.starts_with(&prefix)),
                    after.lines().find(|line| line.starts_with(&prefix)), "{key}");
+    }
+}
+
+#[test]
+fn joined_hand_publishes_its_own_geometry_token_and_placement() {
+    let mut s = Sample {
+        screen: Some(Screen::Css), grid: Some(Layout::Css),
+        local_seat: Some(1), hand_seat: 1, tick: 1, observation: 1,
+        resting: true, hand_carried: Some(1), own_token: P1Token::Held,
+        at: Some(78), hover: Some(78), fighter: Some(Fighter(78)),
+        ..Sample::default()
+    };
+    let wire = |s| block(&mut Publisher::default(), 1, Some(s), true);
+    let held = wire(s);
+    for line in ["seat=1", "carried=1", "local.token=held", "p1.token=unknown",
+                 "p1.carried=unknown", "hovered=78", "focus=css.grid.pickel", "settled=1"] {
+        assert!(held.lines().any(|v| v == line), "{line}");
+    }
+    s.hand_carried = None;
+    s.own_token = P1Token::Placed;
+    s.own_placed = Some((78, Fighter(78)));
+    let placed = wire(s);
+    for line in ["carried=none", "local.token=placed", "placed.kind=88",
+                 "p1.placed.kind=unknown", "focus=css.medal.pickel"] {
+        assert!(placed.lines().any(|v| v == line), "{line}");
     }
 }

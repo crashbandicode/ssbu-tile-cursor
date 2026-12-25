@@ -145,7 +145,7 @@ pub fn qualified_stage(s: StageFacts) -> Option<Stage> {
             _ => return None,
         },
         Layout::Sss => p.panel,
-        Layout::Css => return None,
+        Layout::Css | Layout::JoinedCss => return None,
     };
     match (panel, p.kind) {
         (0, 0x6900_6d11_6b90_4091) => Some(Stage::Training),

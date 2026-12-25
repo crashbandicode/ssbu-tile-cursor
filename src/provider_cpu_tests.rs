@@ -32,8 +32,8 @@ fn sample() -> Sample {
         tick: 1,
         observation: 1,
         generation: 1,
-        p1_token: P1Token::Placed,
-        p1_placed: Some((67, Fighter(67))),
+        own_token: P1Token::Placed,
+        own_placed: Some((67, Fighter(67))),
         hand_token: HandToken::Slot(1),
         p1_coin: P1Token::Placed,
         p1_coin_at: Some(67),
@@ -48,12 +48,12 @@ fn sample() -> Sample {
 fn a_seat_or_layout_change_unpublishes_the_carried_fighter() {
     // What collect leaves for a held coin on a settled hover (p1.rs: P1's coin, then the CPU's).
     let p1_held = Sample {
-        p1_carried: Some(0), p1_token: P1Token::Held, p1_placed: None, p1_coin: P1Token::Held, p1_coin_at: None,
+        hand_carried: Some(0), own_token: P1Token::Held, own_placed: None, p1_coin: P1Token::Held, p1_coin_at: None,
         at: Some(67), hover: Some(67), fighter: Some(Fighter(67)), carried_fighter: Some(Fighter(67)),
         hand_token: HandToken::Unknown, hand_steppable: true, ..sample()
     };
     let cpu_held = Sample {
-        p1_carried: Some(1), p1_token: P1Token::Unknown, p1_placed: None, cpu_token: P1Token::Held,
+        hand_carried: Some(1), own_token: P1Token::Unknown, own_placed: None, cpu_token: P1Token::Held,
         cpu_placed: None, at: Some(67), hover: Some(67), carried_fighter: Some(Fighter(67)),
         hand_token: HandToken::Unknown, hand_steppable: true, ..sample()
     };
@@ -81,7 +81,7 @@ fn cpu_pick_samples() -> Vec<(&'static str, Sample)> {
         Screen::Css, dir, &crate::model::Step { from: Some(from), to: Some(to), target: (0.0, 0.0) }, Some(1)).0;
     let rest = Sample {
         observation: 6000, generation: 28, at: Some(45), target: Some(45),
-        p1_placed: Some((0, Fighter(0))), p1_coin_at: Some(0), hand_token: HandToken::None,
+        own_placed: Some((0, Fighter(0))), p1_coin_at: Some(0), hand_token: HandToken::None,
         step: Step { ack: 13, applied: 13, ..Step::default() },
         ..sample()
     };
@@ -94,8 +94,8 @@ fn cpu_pick_samples() -> Vec<(&'static str, Sample)> {
     let mut scope = reach;
     scope.new_owner(); // observed.rs: a picked-up coin begins a new action scope
     let held = Sample {
-        observation: 6030, at: Some(86), target: Some(86), hover: Some(86), p1_carried: Some(1),
-        p1_token: P1Token::Unknown, p1_placed: None, hand_token: HandToken::Unknown,
+        observation: 6030, at: Some(86), target: Some(86), hover: Some(86), hand_carried: Some(1),
+        own_token: P1Token::Unknown, own_placed: None, hand_token: HandToken::Unknown,
         cpu_token: P1Token::Held, cpu_placed: None, carried_fighter: Some(Fighter(86)),
         hand_steppable: true, step: scope, ..rest
     };
@@ -130,8 +130,8 @@ fn cpu_pick_samples() -> Vec<(&'static str, Sample)> {
     let placed = Sample { observation: 6080, cpu_placed: Some((74, Fighter(74))), step: after, ..rest };
     // Producer-shaped faults for the runner's refusals.
     let wrong_coin = Sample {
-        observation: 6030, at: Some(0), target: Some(0), hover: Some(0), p1_carried: Some(0),
-        p1_token: P1Token::Held, p1_placed: None, p1_coin: P1Token::Held, p1_coin_at: None,
+        observation: 6030, at: Some(0), target: Some(0), hover: Some(0), hand_carried: Some(0),
+        own_token: P1Token::Held, own_placed: None, p1_coin: P1Token::Held, p1_coin_at: None,
         fighter: Some(Fighter(0)), carried_fighter: Some(Fighter(0)), hand_token: HandToken::Unknown,
         hand_steppable: true, step: scope, ..rest
     };
@@ -204,7 +204,7 @@ fn an_empty_hand_reports_the_token_it_points_at() {
     }
     for changed in [
         Sample { resting: false, ..sample() },
-        Sample { p1_carried: Some(0), ..sample() },
+        Sample { hand_carried: Some(0), ..sample() },
         Sample { local_seat: Some(1), ..sample() },
         Sample { screen: Some(Screen::Sss), ..sample() },
         Sample { screen: None, ..sample() },
@@ -226,7 +226,7 @@ fn the_new_lines_follow_the_old_lines_in_wire_order() {
         "hand.token", "p1.coin", "p1.coin.at", "cpu.token", "cpu.placed.at",
         "cpu.placed.kind", "cpu.placed.name", "cpu.placed.form", "carried.kind",
         "carried.name", "carried.form", "target.token", "token.settled", "take.ack", "take.applied",
-        "stage.kind",
+        "stage.kind", "entry.to",
     ]);
 }
 
@@ -239,9 +239,9 @@ fn take_counters_follow_the_existing_lines() {
     let after = wire(placed);
     let before_lines: Vec<_> = before.lines().collect();
     let after_lines: Vec<_> = after.lines().collect();
-    assert_eq!(after_lines.len(), 59);
+    assert_eq!(after_lines.len(), 60);
     assert_eq!(&after_lines[..56], &before_lines[..56]);
-    assert_eq!(&after_lines[56..], &["take.ack=3", "take.applied=2", "stage.kind=unknown"]);
+    assert_eq!(&after_lines[56..], &["take.ack=3", "take.applied=2", "stage.kind=unknown", "entry.to=unknown"]);
 
     let mut publisher = Publisher::default();
     publisher.poll(1, Some(placed), |_| true);
@@ -374,8 +374,8 @@ fn a_token_step_can_start_outside_the_hand_area() {
 #[test]
 fn a_carried_cpu_coin_reports_its_hover_and_leaves_p1_placed() {
     let carried = Sample {
-        p1_carried: Some(1), p1_token: P1Token::Unknown,
-        p1_placed: None, cpu_token: P1Token::Held, cpu_placed: None,
+        hand_carried: Some(1), own_token: P1Token::Unknown,
+        own_placed: None, cpu_token: P1Token::Held, cpu_placed: None,
         carried_fighter: Some(Fighter(67)), at: Some(67), hover: Some(67),
         hand_token: HandToken::Unknown, ..sample()
     };
@@ -432,7 +432,7 @@ fn the_longest_block_fits_its_buffer() {
     let index = CSS_TILES.iter().enumerate().max_by_key(|(_, tile)| tile.name.len()).unwrap().0 as u16;
     let longest = Sample {
         at: Some(index), target: Some(index), hover: Some(index), fighter: Some(Fighter(index)),
-        p1_placed: Some((index, Fighter(index))), p1_coin_at: Some(index),
+        own_placed: Some((index, Fighter(index))), p1_coin_at: Some(index),
         cpu_placed: Some((index, Fighter(index))), carried_fighter: Some(Fighter(index)),
         observation: u64::MAX, generation: u64::MAX,
         step: Step {
@@ -448,7 +448,7 @@ fn the_longest_block_fits_its_buffer() {
     assert!(!value.is_empty(), "publisher refused longest sample");
     println!("longest block: {} bytes", value.len());
     assert!(value.len() <= 2048, "length {}", value.len());
-    assert_eq!(value.lines().count(), 59);
+    assert_eq!(value.lines().count(), 60);
 }
 
 // Generated by the printing test in a disposable 236c98d checkout; see
@@ -457,7 +457,7 @@ fn legacy_sample(which: &str) -> Sample {
     let placed = Sample {
         observation: 5286, tick: 1, generation: 28, screen: Some(Screen::Css),
         grid: Some(Layout::Css), local_seat: Some(0), at: Some(45), target: Some(45),
-        p1_token: P1Token::Placed, p1_placed: Some((67, Fighter(67))), resting: false,
+        own_token: P1Token::Placed, own_placed: Some((67, Fighter(67))), resting: false,
         step: Step { ack: 54, applied: 54, ..Step::default() },
         ..Sample::default()
     };
@@ -466,7 +466,7 @@ fn legacy_sample(which: &str) -> Sample {
         "empty" => Sample { observation: 5292, resting: true, ..placed },
         "cpu" => Sample {
             observation: 5300, at: Some(85), target: Some(85), hover: Some(85),
-            p1_carried: Some(1), p1_token: P1Token::Unknown, p1_placed: None,
+            hand_carried: Some(1), own_token: P1Token::Unknown, own_placed: None,
             hand_steppable: true, resting: true,
             step: Step {
                 ack: 55, applied: 55, dir: Some(Dir::Left), from: Some(86), to: Some(85),

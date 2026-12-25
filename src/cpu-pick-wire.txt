@@ -58,6 +58,7 @@ token.settled=0
 take.ack=0
 take.applied=0
 stage.kind=unknown
+entry.to=unknown
 
 ### reach-moving
 schema=tile.cursor/1
@@ -119,6 +120,7 @@ token.settled=0
 take.ack=0
 take.applied=0
 stage.kind=unknown
+entry.to=unknown
 
 ### reach-settled
 schema=tile.cursor/1
@@ -180,6 +182,7 @@ token.settled=1
 take.ack=0
 take.applied=0
 stage.kind=unknown
+entry.to=unknown
 
 ### held-moving
 schema=tile.cursor/1
@@ -241,6 +244,7 @@ token.settled=0
 take.ack=0
 take.applied=0
 stage.kind=unknown
+entry.to=unknown
 
 ### held
 schema=tile.cursor/1
@@ -302,6 +306,7 @@ token.settled=0
 take.ack=0
 take.applied=0
 stage.kind=unknown
+entry.to=unknown
 
 ### step1-moving
 schema=tile.cursor/1
@@ -363,6 +368,7 @@ token.settled=0
 take.ack=0
 take.applied=0
 stage.kind=unknown
+entry.to=unknown
 
 ### step1-settled
 schema=tile.cursor/1
@@ -424,6 +430,7 @@ token.settled=0
 take.ack=0
 take.applied=0
 stage.kind=unknown
+entry.to=unknown
 
 ### step2-moving
 schema=tile.cursor/1
@@ -485,6 +492,7 @@ token.settled=0
 take.ack=0
 take.applied=0
 stage.kind=unknown
+entry.to=unknown
 
 ### step2-settled
 schema=tile.cursor/1
@@ -546,6 +554,7 @@ token.settled=0
 take.ack=0
 take.applied=0
 stage.kind=unknown
+entry.to=unknown
 
 ### placed
 schema=tile.cursor/1
@@ -607,6 +616,7 @@ token.settled=0
 take.ack=0
 take.applied=0
 stage.kind=unknown
+entry.to=unknown
 
 ### wrong-coin
 schema=tile.cursor/1
@@ -668,6 +678,7 @@ token.settled=0
 take.ack=0
 take.applied=0
 stage.kind=unknown
+entry.to=unknown
 
 ### p1-moved
 schema=tile.cursor/1
@@ -729,6 +740,7 @@ token.settled=0
 take.ack=0
 take.applied=0
 stage.kind=unknown
+entry.to=unknown
 
 ### unacknowledged
 schema=tile.cursor/1
@@ -790,4 +802,5 @@ token.settled=0
 take.ack=0
 take.applied=0
 stage.kind=unknown
+entry.to=unknown
 

@@ -243,7 +243,7 @@ fn ordinary_random_controls_and_normal_stages_follow_typed_right_steps() {
             screen: Some(Screen::Sss), grid: Some(layout), resting: true,
             at: Some(i as u16), hover: Some(i as u16), stage: Some(stage),
             stage_kind: core::num::NonZeroU64::new(kind),
-            local_seat: Some(0), p1_token: P1Token::Held, p1_carried: Some(0),
+            local_seat: Some(0), own_token: P1Token::Held, hand_carried: Some(0),
             step, ..Sample::default()
         };
         Publisher::default().poll(0, Some(sample), |bytes| {

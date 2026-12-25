@@ -214,20 +214,17 @@ An L3 + direction that cannot move logs `step … to=none` and publishes
 `phase` is `unknown`, `moving`, `resting` or `settled`. `target.at`,
 `target.kind` and `target.name` identify the tile at the native target point
 and its stock identity, not the live preview.
-On CSS, `kind`, `name` and `form` require a settled carried P1 token and
-agreement between its native hover, the default tile identity and the
-slot-zero panel. The qualified default Steve preview is app fighter 88.
-`p1.token` and `p1.placed.*` describe the native seat-zero medal. The
-placed identity also requires its native index, tile rectangle and
-committed panel flags to agree. The qualified Training and guest slot assignments report controller 0 and native
-seat 0 or 1 from the direct input objects. Guest movement and local token state
-remain unqualified, and the guest cannot inherit native P1 geometry. For the captured offline Training CSS, `layout=css.9f1fb03bf7c98fb9`
-requires an exact match of the hand bounds and every tile's ordered primary and
-alternate identity and rectangle. A fresh native P1 hand or committed token
-supplies tile-local focus. The native foreground and input-owner check from
-`ssbu.ui` is also required. The sole qualified below-grid entry is (-599,-236)
-with native hover -1; an Up step reaches default Steve, index 78. See
-[topologies/training-css.json](topologies/training-css.json).
+On CSS, `kind`, `name` and `form` require a settled token and agreement
+between the local hand's native hover, tile identity and player panel.
+Training uses seat zero. In an eight-seat Local Wireless character select,
+the unique direct input object identifies the local hand. `local.token` and
+`placed.*` describe its medal. P1-specific fields remain unknown on a guest.
+Placement requires the native index, tile rectangle and committed panel flags
+to agree. The native foreground and input-owner check from `ssbu.ui` also applies.
+On the qualified 85- and 87-tile rosters, `entry.to` reports the tile directly
+above a resting local hand below the grid when the geometry identifies it.
+See [topologies/training-css.json](topologies/training-css.json) for the
+captured 87-tile Training layout.
 
 After the existing 43 lines, `hand.token` reports the coin the game points
 at for a resting empty hand; `p1.coin` / `p1.coin.at` report P1's own coin

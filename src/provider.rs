@@ -205,11 +205,7 @@ pub fn local_seat(rows: &[SeatInput]) -> Option<u8> {
             _ => return None,
         }
     }
-    // Exact Training and local-wireless guest assignments from the paired stock controls.
-    match (rows.len(), local) {
-        (2, Some(0)) | (8, Some(1)) => local,
-        _ => None,
-    }
+    local.filter(|&seat| rows.len() == 8 || seat == 0)
 }
 
 /// A qualified stock CSS tile, as its index into the generated `CSS_TILES`. The index, its typed tile word, the
@@ -301,9 +297,9 @@ pub struct MedalFacts {
 }
 
 impl MedalFacts {
-    pub fn token(&self) -> P1Token {
+    pub fn token(&self, owner: u8) -> P1Token {
         match (self.carried, self.holding, self.visible, self.grabbed) {
-            (0, 1, 1, 1) => P1Token::Held,
+            (slot, 1, 1, 1) if slot == i32::from(owner) => P1Token::Held,
             (-1, 0, 1, 0)
                 if self.panel_flags == [0, 1]
                     && self.placed.is_some()
@@ -345,16 +341,18 @@ pub struct Sample {
     pub stage: Option<crate::stage::Stage>,
     pub stage_kind: Option<core::num::NonZeroU64>,
     pub stage_moving: bool,
-    pub css_entry: bool,
+    pub entry_to: Option<u16>,
     pub hand_steppable: bool,
     pub at: Option<u16>,
     pub target: Option<u16>,
     pub hover: Option<u16>,
-    pub p1_carried: Option<u16>,
+    pub hand_carried: Option<u16>,
     pub local_seat: Option<u8>,
+    /// Seat whose hand supplied the cursor geometry and medal sample.
+    pub hand_seat: u8,
     pub fighter: Option<Fighter>,
-    pub p1_token: P1Token,
-    pub p1_placed: Option<(u16, Fighter)>,
+    pub own_token: P1Token,
+    pub own_placed: Option<(u16, Fighter)>,
     pub hand_token: HandToken,
     pub p1_coin: P1Token,
     pub p1_coin_at: Option<u16>,
@@ -375,7 +373,7 @@ impl Sample {
             self.resting = false;
             self.fighter = None;
             self.carried_fighter = None;
-            self.css_entry = false;
+            self.entry_to = None;
         }
     }
 }
@@ -400,16 +398,17 @@ impl Owner {
                 stage: None,
                 stage_kind: None,
                 stage_moving: false,
-                css_entry: false,
+                entry_to: None,
                 hand_steppable: false,
                 at: None,
                 target: None,
                 hover: None,
-                p1_carried: None,
+                hand_carried: None,
                 local_seat: None,
+                hand_seat: 0,
                 fighter: None,
-                p1_token: P1Token::Unknown,
-                p1_placed: None,
+                own_token: P1Token::Unknown,
+                own_placed: None,
                 hand_token: HandToken::Unknown,
                 p1_coin: P1Token::Unknown,
                 p1_coin_at: None,
@@ -554,24 +553,22 @@ impl Publisher {
         let rev = self.revision + 1;
         let mut buf = Line::<2048>::new();
         let step = s.step;
-        let p1_view = active && s.local_seat != Some(1);
-        let result = if !p1_view || step.dir.is_none() {
+        let hand_view = active && s.local_seat.is_none_or(|slot| slot == s.hand_seat);
+        let local_hand = active && s.local_seat == Some(s.hand_seat);
+        let own_slot = Some(u16::from(s.hand_seat));
+        let result = if !hand_view || step.dir.is_none() {
             "unknown"
         } else if step.to.is_some() || step.token_target.is_some() {
             "handled"
         } else {
             "edge"
         };
-        let valid = |v| if active { v } else { None };
-        let endpoint = |index: Option<u16>| match (p1_view, step.dir, index) {
+        let endpoint = |index: Option<u16>| match (hand_view, step.dir, index) {
             (true, Some(_), Some(i)) => Endpoint::Index(i),
             (true, Some(_), None) => Endpoint::None,
             _ => Endpoint::Unknown,
         };
-        let css_grid = active
-            && s.screen == Some(Screen::Css)
-            && s.grid == Some(Layout::Css)
-            && s.local_seat == Some(0);
+        let css_grid = local_hand && s.screen == Some(Screen::Css) && matches!(s.grid, Some(Layout::Css | Layout::JoinedCss));
         let sss_grid = active
             && s.screen == Some(Screen::Sss)
             && s.grid.and_then(Layout::stage_count).is_some()
@@ -579,38 +576,39 @@ impl Publisher {
             && (s.stage_kind.is_some() || s.stage_moving);
         let stage = sss_grid.then_some(s.stage).flatten();
         let entry = css_grid
-            && s.css_entry
+            && s.entry_to.is_some()
             && s.resting
-            && s.p1_token == P1Token::Held
-            && s.p1_carried == Some(0)
+            && s.own_token == P1Token::Held
+            && s.hand_carried == own_slot
             && s.at.is_none()
             && s.hover.is_none();
         let entry_step = css_grid
             && s.hand_steppable
-            && s.p1_token == P1Token::Held
-            && s.p1_carried == Some(0)
-            && step.token == Some(0)
+            && s.own_token == P1Token::Held
+            && s.hand_carried == own_slot
+            && step.token == own_slot
             && step.dir == Some(Dir::Up)
             && step.from.is_none()
-            && step.to == Some(78)
+            && step.to.is_some()
             && step.ack > 0
             && step.last_written == step.ack;
-        let settled = p1_view
+        let catalog = |panel| s.grid.and_then(|layout| layout.css_index(panel));
+        let settled = hand_view
             && s.resting
             && (s.at.is_some() && s.at == s.hover || entry)
-            && (!entry_step || s.fighter.map(Fighter::tile) == Some(78))
+            && (!entry_step || s.fighter.is_some_and(|f| step.to.and_then(catalog) == Some(f.tile())))
             && (s.screen != Some(Screen::Sss) || s.stage_kind.is_some());
         // Tile-local focus is bound to the released direct hand. The separate ssbu.ui
         // foreground and input-owner block must authorize any subsequent controller action.
-        let hovered = s.fighter.filter(|f| s.at == Some(f.tile()));
+        let hovered = s.fighter.filter(|f| s.at.and_then(catalog) == Some(f.tile()));
         let placed_on = s
-            .p1_placed
-            .filter(|&(i, f)| f.tile() == i)
+            .own_placed
+            .filter(|&(i, f)| catalog(i) == Some(f.tile()))
             .map(|(_, f)| f);
-        let focus = match (css_grid && s.resting, s.p1_token) {
+        let focus = match (css_grid && s.resting, s.own_token) {
             (true, P1Token::Held) if entry => "css.grid.entry",
             (true, P1Token::Held)
-                if settled && s.p1_carried == Some(0) && hovered.is_some() =>
+                if settled && s.hand_carried == own_slot && hovered.is_some() =>
             {
                 hovered.map_or("unknown", Fighter::hover_focus)
             }
@@ -627,16 +625,16 @@ impl Publisher {
         };
         let step_still_matches = settled
             && s.at == step.to
-            && (s.screen == Some(Screen::Sss) || step.token == s.p1_carried);
+            && (s.screen == Some(Screen::Sss) || step.token == s.hand_carried);
         let _ = write!(buf, "schema=tile.cursor/1\nrev={rev}\nboot=0\nack={}\nack.result={result}\nfocus={focus}\nobservation={}\nobservation.active={}", step.ack, s.observation, u8::from(active));
-        let fighter = p1_view.then_some(s.fighter).flatten();
-        let token = if active { s.p1_token } else { P1Token::Unknown };
-        let placed = active.then_some(s.p1_placed).flatten();
-        let local_p1 = active && s.local_seat == Some(0);
-        let local_token = if local_p1 { token } else { P1Token::Unknown };
-        let local_placed = local_p1.then_some(placed).flatten();
+        let fighter = hand_view.then_some(s.fighter).flatten();
+        let token = if active { s.own_token } else { P1Token::Unknown };
+        let placed = active.then_some(s.own_placed).flatten();
+        let native_p1 = active && s.hand_seat == 0;
+        let local_token = if local_hand { token } else { P1Token::Unknown };
+        let local_placed = local_hand.then_some(placed).flatten();
         let local_carried = match local_token {
-            P1Token::Held if s.p1_carried == Some(0) => Endpoint::Index(0),
+            P1Token::Held if s.hand_carried == own_slot => Endpoint::Index(u16::from(s.hand_seat)),
             P1Token::Placed | P1Token::None => Endpoint::None,
             _ => Endpoint::Unknown,
         };
@@ -655,14 +653,14 @@ impl Publisher {
             if entry {
                 Endpoint::None
             } else {
-                s.at.filter(|_| p1_view)
+                s.at.filter(|_| hand_view)
                     .map_or(Endpoint::Unknown, Endpoint::Index)
             },
             if entry {
                 Endpoint::None
             } else {
                 s.hover
-                    .filter(|_| p1_view)
+                    .filter(|_| hand_view)
                     .map_or(Endpoint::Unknown, Endpoint::Index)
             }
         );
@@ -691,9 +689,10 @@ impl Publisher {
             Field(active.then_some(s.local_seat).flatten().map(|_| 0)),
             Field(active.then_some(s.local_seat).flatten()),
             local_carried,
-            Field(valid(s.p1_carried)),
-            token.name()
+            Field(native_p1.then_some(s.hand_carried).flatten()),
+            if native_p1 { token } else { P1Token::Unknown }.name()
         );
+        let placed = native_p1.then_some(placed).flatten();
         let _ = write!(
             buf,
             "\np1.placed.at={}\np1.placed.kind={}\np1.placed.name={}\np1.placed.form={}",
@@ -713,30 +712,31 @@ impl Publisher {
         );
         let _ = write!(
             buf, "\nsettled={}\napplied={}\ndirection={}\nfrom={}\nto={}\nresult={result}\nsettled.ack={}",
-            u8::from(settled), step.applied, Field(p1_view.then_some(step.dir).flatten().map(Dir::name)),
+            u8::from(settled), step.applied, Field(hand_view.then_some(step.dir).flatten().map(Dir::name)),
             endpoint(step.from), endpoint(step.to), Field(step_still_matches.then_some(step.settled_ack).flatten())
         );
-        let phase = if !p1_view {
+        let phase = if !hand_view {
             "unknown"
         } else if !s.resting {
             "moving"
         } else if settled
-            && (!(css_grid && s.p1_token == P1Token::Held && s.p1_carried == Some(0) && !entry)
+            && (!(css_grid && s.own_token == P1Token::Held && s.hand_carried == own_slot && !entry)
                 || hovered.is_some())
         {
             "settled"
         } else {
             "resting"
         };
-        let target_css = (p1_view && s.screen == Some(Screen::Css) && s.grid == Some(Layout::Css))
+        let target_css = (hand_view && s.screen == Some(Screen::Css) && matches!(s.grid, Some(Layout::Css | Layout::JoinedCss)))
             .then_some(s.target)
             .flatten()
+            .and_then(catalog)
             .and_then(|i| CSS_TILES.get(usize::from(i)));
-        let target_stage = (p1_view && s.screen == Some(Screen::Sss))
+        let target_stage = (hand_view && s.screen == Some(Screen::Sss))
             .then_some(s.grid.zip(s.target))
             .flatten()
             .and_then(|(layout, panel)| crate::stage::stock_stage(layout, panel));
-        let target = match (p1_view, s.target) {
+        let target = match (hand_view, s.target) {
             (true, Some(i)) => Endpoint::Index(i),
             (true, None) => Endpoint::None,
             _ => Endpoint::Unknown,
@@ -748,7 +748,7 @@ impl Publisher {
                 .or_else(|| target_stage.map(|stage| PublishedName(stage.name(), false)))),
             step.blocked
         );
-        let hand = if css_grid && s.p1_carried.is_none() && s.resting {
+        let hand = if css_grid && s.hand_carried.is_none() && s.resting {
             s.hand_token
         } else {
             HandToken::Unknown
@@ -763,8 +763,8 @@ impl Publisher {
         let p1_coin = if coin_view { s.p1_coin } else { P1Token::Unknown };
         let cpu_token = if cpu_view { s.cpu_token } else { P1Token::Unknown };
         let cpu_placed = cpu_view.then_some(s.cpu_placed).flatten();
-        let carried = p1_view.then_some(s.carried_fighter).flatten();
-        let target_token = match (p1_view, step.token_step, step.token_target) {
+        let carried = hand_view.then_some(s.carried_fighter).flatten();
+        let target_token = match (hand_view, step.token_step, step.token_target) {
             (false, _, _) => Endpoint::Unknown,
             (true, true, Some(slot)) => Endpoint::Index(slot),
             _ => Endpoint::None,
@@ -797,6 +797,7 @@ impl Publisher {
         } else {
             let _ = write!(buf, "\nstage.kind=unknown");
         }
+        let _ = write!(buf, "\nentry.to={}", Field(entry.then_some(s.entry_to).flatten()));
         if buf.as_bytes().len() < 2048 && send(buf.as_bytes()) {
             self.revision = rev;
             self.sent = Some(identity);

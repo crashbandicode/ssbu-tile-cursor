@@ -203,6 +203,17 @@ unsafe fn grid(screen: Screen, view: &View) -> Option<crate::layout::Layout> {
     )
 }
 
+pub(super) unsafe fn css_view_for_local_pad(css: u64) -> Option<View> {
+    let seat = p1::read_local_seat(css);
+    // In the eight-seat roster player zero may be a remote hand. Only the direct pad identifies ours.
+    let players = css + model::css::PLAYERS as u64;
+    let bytes = read_u64(players + 8).checked_sub(read_u64(players))?;
+    if bytes == (16 * model::css::SLOTS) as u64 && seat.is_none() {
+        return None;
+    }
+    css_view(css, seat)
+}
+
 unsafe fn offered(layout: Option<crate::layout::Layout>, css: u64, view: &View) -> Option<Coins> {
     (layout == Some(crate::layout::Layout::Css)).then(|| p1::coins(css, view)).flatten()
 }
@@ -225,7 +236,7 @@ pub(super) unsafe fn observe(screen: Screen, object: u64, view: Option<View>) {
         MAIL.offer(owner.latest);
         return;
     };
-    let previous_token = owner.latest.p1_carried;
+    let previous_token = owner.latest.hand_carried;
     let previous_seat = owner.latest.local_seat;
     let previous_grid = owner.latest.grid;
     owner.begin(
@@ -257,8 +268,8 @@ pub(super) unsafe fn observe(screen: Screen, object: u64, view: Option<View>) {
     let target = read_point(view.cursor + cursor::TARGET as u64);
     sample.at = tile_at(&view.tiles, current).map(|i| i as u16);
     sample.target = tile_at(&view.tiles, target).map(|i| i as u16);
-    sample.p1_carried = view.token.map(|i| i as u16);
-    if screen == Screen::Css && sample.p1_carried != previous_token {
+    sample.hand_carried = view.token.map(|i| i as u16);
+    if screen == Screen::Css && sample.hand_carried != previous_token {
         // A placed or reacquired token begins a new action scope on the same layout.
         sample.step.new_owner();
     }
@@ -309,7 +320,7 @@ pub(super) unsafe fn observe(screen: Screen, object: u64, view: Option<View>) {
                     } else {
                         sample.hover
                     };
-                    sample.step.settled(sample.at, native, sample.p1_carried);
+                    sample.step.settled(sample.at, native, sample.hand_carried);
                 }
             }
             _ => {}
@@ -319,8 +330,15 @@ pub(super) unsafe fn observe(screen: Screen, object: u64, view: Option<View>) {
     if screen == Screen::Css {
         p1::collect(object, &view, coins.as_ref(), sample);
         sample.hand_steppable = view.steppable;
-        sample.css_entry = view.steppable
-            && crate::layout::supported_css_entry(sample.grid, current, sample.at, raw_hover);
+        if let Some(layout) = sample.grid.filter(|_| view.steppable && sample.resting
+            && sample.local_seat.is_some() && sample.own_token == crate::provider::P1Token::Held
+            && view.token == sample.local_seat.map(usize::from) && sample.at.is_none() && raw_hover == Some(-1))
+        {
+            let players = object + model::css::PLAYERS as u64;
+            let room_hand = read_u64(players + 8).checked_sub(read_u64(players)) == Some(16 * model::css::SLOTS as u64);
+            let bounds = p1::rect_at(view.cursor + cursor::BOUNDS as u64);
+            sample.entry_to = crate::layout::css_entry_destination(layout, room_hand, current, raw_hover, &view.tiles, &bounds);
+        }
     }
     sample.rebind(screen, previous_seat, previous_grid);
     if screen == Screen::Sss {

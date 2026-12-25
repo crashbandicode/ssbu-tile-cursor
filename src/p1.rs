@@ -64,12 +64,12 @@ unsafe fn seats(css: u64) -> Option<([SeatInput; model::css::SLOTS], usize)> {
     Some((rows, count))
 }
 
-unsafe fn read_local_seat(css: u64) -> Option<u8> {
+pub(super) unsafe fn read_local_seat(css: u64) -> Option<u8> {
     let (rows, count) = seats(css)?;
     local_seat(&rows[..count])
 }
 
-unsafe fn rect_at(addr: u64) -> Rect {
+pub(super) unsafe fn rect_at(addr: u64) -> Rect {
     Rect {
         xmin: read_f32(addr),
         xmax: read_f32(addr + 4),
@@ -162,13 +162,15 @@ pub(super) unsafe fn coins(css: u64, view: &View) -> Option<Coins> {
     Some(result)
 }
 
-unsafe fn panel_fighter(panel: u64, view: &View, index: u16, stable: bool) -> Option<crate::provider::Fighter> {
-    if usize::from(index) >= view.tiles.count {
+unsafe fn panel_fighter(panel: u64, view: &View, index: u16, stable: bool, layout: Option<crate::layout::Layout>) -> Option<crate::provider::Fighter> {
+    if usize::from(index) >= view.tiles.count
+        || (view.tiles.count == 85 && layout != Some(crate::layout::Layout::JoinedCss))
+    {
         return None;
     }
     let base = view.tiles.begin + u64::from(index) * view.tiles.stride;
     fighter_identity(
-        index,
+        layout.unwrap_or(crate::layout::Layout::Css).css_index(index)?,
         read_u64(panel + 0x200),
         [read_u64(base), read_u64(base + 8)],
         [read_u8(panel + 0x6be), read_u8(panel + 0x6bf)],
@@ -176,7 +178,7 @@ unsafe fn panel_fighter(panel: u64, view: &View, index: u16, stable: bool) -> Op
     )
 }
 
-unsafe fn medal_facts(player: u64, hand_addr: u64, medal: u64, panel: u64, view: &View) -> MedalFacts {
+unsafe fn medal_facts(player: u64, hand_addr: u64, medal: u64, panel: u64, view: &View, layout: Option<crate::layout::Layout>) -> MedalFacts {
     let index = u16::try_from(read_i32(medal + 0x1c))
         .ok()
         .filter(|&n| usize::from(n) < view.tiles.count);
@@ -191,16 +193,18 @@ unsafe fn medal_facts(player: u64, hand_addr: u64, medal: u64, panel: u64, view:
             let rect = view.tiles.rect(usize::from(i));
             rect.xmin < rect.xmax && rect.ymin < rect.ymax && rect == rect_at(medal + 0xd0)
         }),
-        placed_fighter: index.and_then(|i| panel_fighter(panel, view, i, true)),
+        placed_fighter: index.and_then(|i| panel_fighter(panel, view, i, true, layout)),
     }
 }
 
 pub(super) unsafe fn collect(css: u64, view: &View, coins: Option<&Coins>, sample: &mut Sample) {
-    sample.local_seat = read_local_seat(css);
+    sample.local_seat = view.local_seat;
+    let owner = view.local_seat.unwrap_or(0);
+    sample.hand_seat = owner;
     sample.hand_token = coins.map_or(HandToken::Unknown, |coins| {
         coins.pointed.map_or(HandToken::None, |slot| HandToken::Slot(slot as u8))
     });
-    let Some(player) = slot_zero(css + model::css::PLAYERS as u64, model::css::PLAYER_INDEX) else {
+    let Some(player) = slot(css + model::css::PLAYERS as u64, model::css::PLAYER_INDEX, i32::from(owner)) else {
         return;
     };
     let hand_addr = read_u64(player + model::css::PLAYER_HAND as u64);
@@ -210,7 +214,7 @@ pub(super) unsafe fn collect(css: u64, view: &View, coins: Option<&Coins>, sampl
     {
         return;
     }
-    let Some(panel) = slot_zero(css + 0x250, 0x150) else {
+    let Some(panel) = slot(css + 0x250, 0x150, i32::from(owner)) else {
         return;
     };
     let medal = read_u64(css + model::css::MEDALS as u64);
@@ -218,20 +222,27 @@ pub(super) unsafe fn collect(css: u64, view: &View, coins: Option<&Coins>, sampl
         return;
     }
 
-    let facts = medal_facts(player, hand_addr, medal, panel, view);
-    sample.p1_token = facts.token();
-    sample.p1_coin = facts.coin(0);
+    let count = read_i32(medal + model::css::MEDAL_COUNT as u64);
+    if owner != 0 && (!(1..=model::css::SLOTS as i32).contains(&count) || i32::from(owner) >= count) {
+        return;
+    }
+    let own_medal = medal + u64::from(owner) * model::css::MEDAL_STRIDE as u64;
+    let facts = medal_facts(player, hand_addr, own_medal, panel, view, sample.grid);
+    sample.own_token = facts.token(owner);
+    if owner == 0 {
+        sample.p1_coin = facts.coin(0);
+    }
     if sample.p1_coin == P1Token::Placed {
         sample.p1_coin_at = facts.placed;
     }
-    if sample.p1_token == P1Token::Held && view.steppable && view.token == Some(0) {
+    if sample.own_token == P1Token::Held && view.steppable && view.token == Some(usize::from(owner)) {
         sample.fighter = sample
             .hover
-            .and_then(|i| panel_fighter(panel, view, i, sample.resting && sample.at == Some(i)));
+            .and_then(|i| panel_fighter(panel, view, i, sample.resting && sample.at == Some(i), sample.grid));
         sample.carried_fighter = sample.fighter;
     }
-    if sample.p1_token == P1Token::Placed {
-        sample.p1_placed = facts.placed.zip(facts.placed_fighter);
+    if sample.own_token == P1Token::Placed {
+        sample.own_placed = facts.placed.zip(facts.placed_fighter);
     }
     if sample.local_seat != Some(0) {
         return;
@@ -239,14 +250,14 @@ pub(super) unsafe fn collect(css: u64, view: &View, coins: Option<&Coins>, sampl
     if let Some(cpu_panel) = slot(css + 0x250, 0x150, 1) {
         let count = read_i32(medal + model::css::MEDAL_COUNT as u64);
         if (2..=model::css::SLOTS as i32).contains(&count) {
-            let cpu = medal_facts(player, hand_addr, medal + model::css::MEDAL_STRIDE as u64, cpu_panel, view);
+            let cpu = medal_facts(player, hand_addr, medal + model::css::MEDAL_STRIDE as u64, cpu_panel, view, sample.grid);
             sample.cpu_token = cpu.coin(1);
             if sample.cpu_token == P1Token::Placed {
                 sample.cpu_placed = cpu.placed.zip(cpu.placed_fighter);
             }
             if sample.cpu_token == P1Token::Held && view.steppable && view.token == Some(1) {
                 sample.carried_fighter = sample.hover.and_then(|i| {
-                    panel_fighter(cpu_panel, view, i, sample.resting && sample.at == Some(i))
+                    panel_fighter(cpu_panel, view, i, sample.resting && sample.at == Some(i), sample.grid)
                 });
             }
         }

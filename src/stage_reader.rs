@@ -335,8 +335,8 @@ pub(super) unsafe fn finish(owner: u64, sample: &mut Sample) -> bool {
     }
     if sample.stage_kind.is_some() || sample.stage_moving {
         sample.local_seat = Some(0);
-        sample.p1_token = tok;
-        sample.p1_carried = (tok == P1Token::Held).then_some(0);
+        sample.own_token = tok;
+        sample.hand_carried = (tok == P1Token::Held).then_some(0);
     }
     true
 }

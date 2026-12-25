@@ -233,10 +233,11 @@ impl Tiles for GameTiles {
     }
 }
 
-/// What a screen hook needs: P1's hand cursor, whether the hand may step, the
+/// What a screen hook needs: the selected hand cursor, whether the hand may step, the
 /// tiles and, on the CSS, the slot of the token the hand carries and the
 /// tiles object holding the game's hover records.
 struct View {
+    local_seat: Option<u8>,
     cursor: u64,
     steppable: bool,
     tiles: GameTiles,
@@ -255,7 +256,7 @@ unsafe fn hand_cursor(hand: u64) -> Option<(u64, bool)> {
 // The accepted release inlines both view builders into its standalone hooks.
 // Keep that codegen when the observed owners introduce a second caller.
 #[inline(always)]
-unsafe fn css_view(css: u64) -> Option<View> {
+unsafe fn css_view(css: u64, local_seat: Option<u8>) -> Option<View> {
     use model::css::*;
     let (begin, end) = (
         read_u64(css + PLAYERS as u64),
@@ -266,7 +267,8 @@ unsafe fn css_view(css: u64) -> Option<View> {
     }
     let player = (begin..end).step_by(16).find_map(|entry| {
         let player = read_u64(entry + 8);
-        (valid(player) && read_i32(player + PLAYER_INDEX as u64) == 0).then_some(player)
+        (valid(player) && read_i32(player + PLAYER_INDEX as u64) == i32::from(local_seat.unwrap_or(0)))
+            .then_some(player)
     })?;
     let hand = read_u64(player + PLAYER_HAND as u64);
     let (cursor, enabled) = hand_cursor(hand)?;
@@ -280,6 +282,7 @@ unsafe fn css_view(css: u64) -> Option<View> {
         read_u8(hand + hand::HOLDING as u64),
     );
     Some(View {
+        local_seat,
         cursor,
         steppable: enabled && read_u8(player + PLAYER_ACTIVE as u64) != 0 && token.is_some(),
         tiles: GameTiles::new(read_u64(list), read_u64(list + 8), TILE_STRIDE, TILE_RECT),
@@ -293,6 +296,7 @@ unsafe fn sss_view(sss: u64) -> Option<View> {
     use model::sss::*;
     let (cursor, enabled) = hand_cursor(read_u64(sss + HAND as u64))?;
     Some(View {
+        local_seat: None,
         cursor,
         steppable: enabled,
         tiles: GameTiles::new(
@@ -525,7 +529,7 @@ unsafe fn on_screen(screen: Screen, object: u64, view: &View, coins: Option<&Coi
 unsafe fn tile_cursor_css(ctx: &InlineCtx) {
     let css = ctx.registers[0].x();
     if valid(css) {
-        if let Some(view) = css_view(css) {
+        if let Some(view) = css_view(css, None) {
             on_screen(Screen::Css, css, &view, None);
             return;
         }
@@ -553,7 +557,7 @@ unsafe fn observed_css(ctx: &InlineCtx) {
     observed::observe(
         Screen::Css,
         css,
-        valid(css).then(|| css_view(css)).flatten(),
+        valid(css).then(|| observed::css_view_for_local_pad(css)).flatten(),
     );
 }
 
@@ -590,7 +594,7 @@ unsafe fn tile_cursor_take(ctx: &mut InlineCtx) {
     if !valid(css) || !valid(player) {
         return;
     }
-    let coins = css_view(css).and_then(|view| observed::take_coins(css, &view));
+    let coins = css_view(css, None).and_then(|view| observed::take_coins(css, &view));
     let take = model::take(true, read_i32(player + model::css::PLAYER_INDEX as u64), coins.as_ref());
     if take != Take::Native {
         let (pointed, own) = model::take_registers(take, ctx.registers[21].w(), ctx.registers[9].w());
@@ -615,7 +619,7 @@ unsafe fn tile_cursor_chord(ctx: &mut InlineCtx) {
         return;
     }
     let css = ctx.registers[28].x();
-    let view = valid(css).then(|| css_view(css)).flatten();
+    let view = valid(css).then(|| css_view(css, None)).flatten();
     let facts = view.as_ref().map_or_else(model::SelectFacts::default, |view| observed::select_facts(css, view));
     let scope = model::take_scope(&facts);
     if log {
