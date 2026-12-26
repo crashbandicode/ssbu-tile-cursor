@@ -68,6 +68,42 @@ take.
 
 ## Install
 
+[v0.2.4](https://git.syntaxbyexample.com/intpa/ssbu-tile-cursor/releases/tag/v0.2.4) fixes a memory error that could cause rare random crashes. It also carries the Local Wireless changes made for 0.2.3, which was not released on its own. [Changelog](CHANGELOG.md)
+
+### What you need
+
+| Thing | Upstream | Our fork | What the fork changes |
+|---|---|---|---|
+| Switch firmware | 23.5.0 | — | — |
+| Super Smash Bros. Ultimate | 13.0.5 | — | — |
+| Atmosphère | [1.12.2](https://github.com/Atmosphere-NX/Atmosphere/releases/latest) | [intpa/atmosphere-ro-cleanup-p1](https://git.syntaxbyexample.com/intpa/atmosphere-ro-cleanup-p1) | Frees resources after a module fails to load. |
+| Skyline | [latest](https://github.com/skyline-dev/skyline/releases/latest) | [intpa/skyline](https://git.syntaxbyexample.com/intpa/skyline) | Protects the log queue when threads write together. |
+
+### What to copy
+
+1. Fully close Smash.
+2. Download [libssbu_tile_cursor.nro](https://git.syntaxbyexample.com/intpa/ssbu-tile-cursor/releases/download/v0.2.4/libssbu_tile_cursor.nro) and copy it to `sd:/atmosphere/contents/01006A800016E000/romfs/skyline/plugins/libssbu_tile_cursor.nro`.
+3. Keep `manifest.json` and `SHA256SUMS.txt` on your computer. Relaunch Smash.
+
+**Update** — Close Smash and replace the existing `libssbu_tile_cursor.nro` at the same path. Keep other plugins.
+
+**Uninstall** — Close Smash, remove `libssbu_tile_cursor.nro` from that path and relaunch.
+
+### What changed
+
+| Change | Details |
+|---|---|
+| Fixes a memory error: each time the plugin created a thread or a condition variable, it wrote past the end of the memory it had reserved. This could cause rare random crashes. The plugin is now built with a corrected standard library. | [Changelog](CHANGELOG.md) |
+| In an eight-seat Local Wireless character select, tile selection reads your own hand, panel and coin instead of assuming seat zero (made for 0.2.3). | [Optional bridge state](#optional-bridge-state) |
+| When your hand disappears from the character select, the plugin stops filtering cursor input (made for 0.2.3). | [Behaviour](#behaviour) |
+
+### Known limits
+
+On character select, P1 must hold a token to step. The take works only on Training's two-seat fighter select; on the eight-seat Smash fighter select, B is the game's. The cursor stops at grid edges.
+
+<details>
+<summary>Earlier release · v0.2.2</summary>
+
 [v0.2.2](https://git.syntaxbyexample.com/intpa/ssbu-tile-cursor/releases/tag/v0.2.2) (2026-12-01) lets L3 + B take the CPU's coin on Training's fighter select whatever the number of fighter tiles.
 
 ### What you need
@@ -113,6 +149,8 @@ take.
 ### Known limits
 
 On character select, P1 must hold a token to step. The take works only on Training's two-seat fighter select; on the eight-seat Smash fighter select, B is the game's. The cursor stops at grid edges.
+
+</details>
 
 <details>
 <summary>Earlier release · v0.1.0+frame-repeat.1</summary>
@@ -222,20 +260,17 @@ An L3 + direction that cannot move logs `step … to=none` and publishes
 `phase` is `unknown`, `moving`, `resting` or `settled`. `target.at`,
 `target.kind` and `target.name` identify the tile at the native target point
 and its stock identity, not the live preview.
-On CSS, `kind`, `name` and `form` require a settled carried P1 token and
-agreement between its native hover, the default tile identity and the
-slot-zero panel. The qualified default Steve preview is app fighter 88.
-`p1.token` and `p1.placed.*` describe the native seat-zero medal. The
-placed identity also requires its native index, tile rectangle and
-committed panel flags to agree. The qualified Training and guest slot assignments report controller 0 and native
-seat 0 or 1 from the direct input objects. Guest movement and local token state
-remain unqualified, and the guest cannot inherit native P1 geometry. For the captured offline Training CSS, `layout=css.9f1fb03bf7c98fb9`
-requires an exact match of the hand bounds and every tile's ordered primary and
-alternate identity and rectangle. A fresh native P1 hand or committed token
-supplies tile-local focus. The native foreground and input-owner check from
-`ssbu.ui` is also required. The sole qualified below-grid entry is (-599,-236)
-with native hover -1; an Up step reaches default Steve, index 78. See
-[topologies/training-css.json](topologies/training-css.json).
+On CSS, `kind`, `name` and `form` require a settled token and agreement
+between the local hand's native hover, tile identity and player panel.
+Training uses seat zero. In an eight-seat Local Wireless character select,
+the unique direct input object identifies the local hand. `local.token` and
+`placed.*` describe its medal. P1-specific fields remain unknown on a guest.
+Placement requires the native index, tile rectangle and committed panel flags
+to agree. The native foreground and input-owner check from `ssbu.ui` also applies.
+On the qualified 85- and 87-tile rosters, `entry.to` reports the tile directly
+above a resting local hand below the grid when the geometry identifies it.
+See [topologies/training-css.json](topologies/training-css.json) for the
+captured 87-tile Training layout.
 
 After the existing 43 lines, `hand.token` reports the coin the game points
 at for a resting empty hand; `p1.coin` / `p1.coin.at` report P1's own coin
